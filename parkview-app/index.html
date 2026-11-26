@@ -1,0 +1,1050 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Park View City — Property Management</title>
+<style>
+:root{
+  --bg:#f3f5f4; --panel:#ffffff; --ink:#15211d; --muted:#5f6f69; --line:#dfe5e2;
+  --brand:#0f6b4f; --brand-2:#0b5a42; --brand-soft:#e3f2ec; --gold:#c8962e;
+  --ok:#1f8a4c; --ok-soft:#e2f4e9; --warn:#b7791f; --warn-soft:#fbf0dc;
+  --bad:#c0392b; --bad-soft:#fbe5e2; --info:#2763a8; --info-soft:#e3edf9;
+  --hold:#7a5bbf; --hold-soft:#efe9fa; --side:#0f2a22; --side-ink:#cfe3db;
+  --shadow:0 1px 2px rgba(16,40,30,.06),0 4px 14px rgba(16,40,30,.05);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1513; --panel:#15201d; --ink:#e4ece9; --muted:#93a59f; --line:#26332f;
+  --brand:#3fbf8f; --brand-2:#2fa77b; --brand-soft:#173329; --gold:#e0b456;
+  --ok:#4cc27e; --ok-soft:#163323; --warn:#e3a94a; --warn-soft:#352a14;
+  --bad:#ef6b5c; --bad-soft:#3a1c18; --info:#6aa5ec; --info-soft:#162740;
+  --hold:#a88ef0; --hold-soft:#2a2240; --side:#0a1210; --side-ink:#b7cdc5; --shadow:none;
+}}
+:root[data-theme="dark"]{
+  --bg:#0d1513; --panel:#15201d; --ink:#e4ece9; --muted:#93a59f; --line:#26332f;
+  --brand:#3fbf8f; --brand-2:#2fa77b; --brand-soft:#173329; --gold:#e0b456;
+  --ok:#4cc27e; --ok-soft:#163323; --warn:#e3a94a; --warn-soft:#352a14;
+  --bad:#ef6b5c; --bad-soft:#3a1c18; --info:#6aa5ec; --info-soft:#162740;
+  --hold:#a88ef0; --hold-soft:#2a2240; --side:#0a1210; --side-ink:#b7cdc5; --shadow:none;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--brand)}
+#app{display:flex;min-height:100vh}
+aside{width:232px;flex:none;background:var(--side);color:var(--side-ink);padding:16px 10px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;gap:10px;align-items:center;padding:4px 8px 16px}
+.logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--brand),var(--gold));display:grid;place-items:center;color:#fff;font-weight:800}
+.brand b{display:block;color:#fff;font-size:15px}.brand small{opacity:.7}
+nav a{display:flex;gap:10px;align-items:center;color:var(--side-ink);text-decoration:none;padding:8px 10px;border-radius:8px;margin:1px 0}
+nav a:hover{background:rgba(255,255,255,.06)}
+nav a.on{background:rgba(63,191,143,.18);color:#fff}
+nav .ic{width:20px;text-align:center}
+nav .sec{font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.5;padding:12px 10px 4px}
+main{flex:1;min-width:0;padding:20px 24px 60px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.top h1{font-size:20px;margin:0;flex:1}
+.btn.menu-btn{display:none}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:var(--shadow);min-width:0}
+.card h3{margin:0 0 10px;font-size:14px}
+.kpi .lbl{color:var(--muted);font-size:12px}
+.kpi .val{font-size:21px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .sub{color:var(--muted);font-size:12px;margin-top:2px}
+.two{grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:start}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 12px;border-radius:8px;cursor:pointer;font:inherit;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.btn:hover{border-color:var(--brand)}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.pri:hover{background:var(--brand-2)}
+.btn.bad{color:var(--bad)}
+.btn.sm{padding:4px 8px;font-size:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-width:0}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--brand-soft);border-color:var(--brand)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+label.f input,label.f select,label.f textarea{color:var(--ink);font-size:14px}
+label.chk{display:flex;gap:6px;align-items:center;font-size:13px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.form .full{grid-column:1/-1}
+.tbl-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:var(--bg);font-weight:600;color:var(--muted);font-size:12px;position:sticky;top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--brand-soft)}
+tfoot td{font-weight:700;background:var(--bg)}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;text-transform:capitalize}
+.p-ok{background:var(--ok-soft);color:var(--ok)}.p-warn{background:var(--warn-soft);color:var(--warn)}
+.p-bad{background:var(--bad-soft);color:var(--bad)}.p-info{background:var(--info-soft);color:var(--info)}
+.p-hold{background:var(--hold-soft);color:var(--hold)}.p-mute{background:var(--bg);color:var(--muted)}
+.muted{color:var(--muted)}.small{font-size:12px}.b{font-weight:700}
+.pos{color:var(--ok)}.neg{color:var(--bad)}
+.blocks{display:grid;gap:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:6px 4px;text-align:center;cursor:pointer;font:inherit;font-size:12px;font-weight:600;color:var(--ink);position:relative}
+.tile small{display:block;font-weight:400;font-size:10px;color:var(--muted)}
+.tile .fx{position:absolute;top:2px;right:4px;font-size:9px;color:var(--gold)}
+.st-available{background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
+.st-booked{background:var(--info-soft);border-color:color-mix(in srgb,var(--info) 35%,transparent)}
+.st-sold{background:var(--bg);opacity:.75}
+.st-hold{background:var(--hold-soft)}
+.st-leased{background:var(--warn-soft)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px;border:1px solid var(--line)}
+.modal-bg{position:fixed;inset:0;background:rgba(5,15,12,.5);display:flex;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto;z-index:50}
+.modal{background:var(--panel);border-radius:14px;width:min(920px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3);border:1px solid var(--line)}
+.modal header{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.modal header h2{margin:0;font-size:16px;flex:1}
+.modal .body{padding:16px 18px}
+.modal footer{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.x{background:none;border:0;font-size:22px;cursor:pointer;color:var(--muted)}
+.toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:99}
+.toast{background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:10px;z-index:99;box-shadow:var(--shadow)}
+.alert{padding:10px 12px;border-radius:10px;margin:0 0 8px;display:flex;gap:10px;align-items:flex-start}
+.alert.bad{background:var(--bad-soft)}.alert.warn{background:var(--warn-soft)}.alert.info{background:var(--info-soft)}.alert.ok{background:var(--ok-soft)}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}
+.dl dt{color:var(--muted)}.dl dd{margin:0;font-weight:500}
+.sum-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}
+.sum-grid div{background:var(--bg);border-radius:8px;padding:8px 10px}
+.sum-grid span{display:block;font-size:11px;color:var(--muted)}
+.sum-grid b{font-variant-numeric:tabular-nums}
+.chart svg{width:100%;height:auto;display:block}
+.chart text{fill:var(--muted);font-size:11px}
+.bar{fill:var(--brand)}.bar.alt{fill:var(--gold)}.bar.bad{fill:var(--bad)}
+.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.dos ul{margin:0;padding-left:18px}.dos li{margin:4px 0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs button{background:none;border:0;padding:8px 12px;cursor:pointer;font:inherit;color:var(--muted);border-bottom:2px solid transparent}
+.tabs button.on{color:var(--brand);border-color:var(--brand);font-weight:600}
+#print{display:none}
+@media print{
+  #app,.modal-bg,.toast{display:none!important}
+  #print{display:block;color:#000;font:12px/1.4 Arial,sans-serif}
+  #print table{font-size:11px}#print th{background:#eee;color:#000}
+  #print th,#print td{border-bottom:1px solid #ccc;padding:4px 6px}
+  body{background:#fff}
+}
+.doc h1{font-size:18px;margin:0}.doc .hd{display:flex;justify-content:space-between;border-bottom:2px solid #0f6b4f;padding-bottom:8px;margin-bottom:12px}
+.doc .sig{margin-top:50px;display:flex;justify-content:space-between}
+@media (max-width:860px){
+  aside{position:fixed;left:0;top:0;z-index:40;transform:translateX(-100%);transition:transform .2s}
+  aside.open{transform:none}
+  .btn.menu-btn{display:inline-flex}
+  main{padding:14px 16px 60px}
+  .two{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand"><div class="logo">PV</div><div><b id="orgName">Park View City</b><small id="orgSub">Property Management</small></div></div>
+    <nav id="nav"></nav>
+  </aside>
+  <main>
+    <div class="top">
+      <button class="btn menu-btn" data-act="menu">☰</button>
+      <h1 id="title">Dashboard</h1>
+      <div class="row" id="topActions"></div>
+    </div>
+    <div id="view"></div>
+  </main>
+</div>
+<div id="modalRoot"></div>
+<div id="print"></div>
+<script>
+'use strict';
+/* ===================== Utilities ===================== */
+const LS_KEY = 'pvc_pms_v1';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => { const n = parseFloat(String(v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
+const fmt = n => 'Rs ' + Math.round(n || 0).toLocaleString('en-PK');
+const fmtShort = n => { n = n || 0; const a = Math.abs(n); if (a >= 1e7) return 'Rs ' + (n / 1e7).toFixed(2) + ' Cr'; if (a >= 1e5) return 'Rs ' + (n / 1e5).toFixed(2) + ' Lac'; return fmt(n); };
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const sum = (arr, f = x => x) => arr.reduce((a, x) => a + (f(x) || 0), 0);
+function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function parse(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+const today = () => iso(new Date());
+function addMonths(s, n) { const d = parse(s); const y = d.getFullYear(), m = d.getMonth() + n, day = d.getDate(); const last = new Date(y, m + 1, 0).getDate(); return iso(new Date(y, m, Math.min(day, last))); }
+function addDays(s, n) { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); }
+function utc(s) { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); }
+const diffDays = (a, b) => Math.round((utc(a) - utc(b)) / 864e5);
+const fmtDate = s => s ? parse(s).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+const monthKey = s => s.slice(0, 7);
+const monthLabel = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }); };
+const sizeLabel = m => m >= 20 && m % 20 === 0 ? (m / 20) + ' Kanal' : m + ' Marla';
+function toast(msg) { let box = $('.toasts'); if (!box) { box = document.createElement('div'); box.className = 'toasts'; document.body.appendChild(box); } const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; box.appendChild(t); setTimeout(() => t.remove(), 2600); }
+function waPhone(p) { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '92' + d.slice(1); return d; }
+function csvDownload(name, rows) {
+  const s = rows.map(r => r.map(v => { v = String(v ?? ''); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type: 'text/csv' })); a.download = name; a.click();
+}
+
+/* ===================== Data ===================== */
+const TYPES = ['Residential Plot', 'Commercial Plot', 'House', 'Apartment', 'Shop/Office'];
+const UNIT_STATUS = ['available', 'hold', 'booked', 'sold', 'leased'];
+const METHODS = ['Bank deposit', 'Online transfer', 'Raast', 'Cheque', 'Pay order', 'Cash (counter)'];
+const COMP_CATS = ['LDA / PRERA', 'FBR / Tax', 'AML / KYC', 'Banking', 'Board / Corporate', 'Development', 'Legal'];
+const LEAD_STAGES = ['new', 'contacted', 'site visit', 'negotiation', 'booked', 'lost'];
+
+function defaultSettings() {
+  return {
+    orgName: 'Park View City', orgSub: 'Lahore · Property Management', address: 'Park View City, Lahore', phone: '',
+    graceDays: 10, fineMode: 'percent', finePct: 2, fineFlat: 300, fineCapPct: 10,
+    cancelAfterMissed: 3, cancelDeductPct: 10,
+    transferFeePerMarla: 5000, possessionPerMarla: 15000, ndcRequired: true,
+    cornerPct: 10, parkPct: 10, boulevardPct: 10, cashDiscountPct: 5,
+    defaultDownPct: 25, defaultMonths: 36, defaultFreq: 1, allocPct: 10, allocMonth: 12, possPct: 10, possMonth: 36,
+    fileSeq: 1000, receiptSeq: 5000
+  };
+}
+function emptyDB() { return { settings: defaultSettings(), units: [], members: [], contracts: [], payments: [], dealers: [], payouts: [], compliance: [], leads: [], audit: [] }; }
+let DB;
+function load() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) { DB = Object.assign(emptyDB(), JSON.parse(raw)); DB.settings = Object.assign(defaultSettings(), DB.settings); return; }
+  } catch (e) { /* storage unavailable */ }
+  DB = seedDemo(); save();
+}
+function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(DB)); } catch (e) { toast('Could not save in this browser — use Settings → Export backup.'); } }
+function log(action) { DB.audit.unshift({ ts: new Date().toISOString(), action }); if (DB.audit.length > 3000) DB.audit.length = 3000; }
+function commit(action) { if (action) log(action); save(); invalidate(); render(); }
+
+const byId = (list, id) => DB[list].find(x => x.id === id);
+const member = id => byId('members', id) || { name: '(deleted)', phone: '' };
+const unit = id => byId('units', id) || { block: '?', number: '?', size: 0, type: '' };
+const unitName = u => `${u.block}-${u.number}`;
+const dealer = id => byId('dealers', id);
+
+/* ===================== Pricing & schedules ===================== */
+function premiumPct(u) { const s = DB.settings; return (u.corner ? +s.cornerPct : 0) + (u.park ? +s.parkPct : 0) + (u.boulevard ? +s.boulevardPct : 0); }
+const unitBase = u => Math.round(u.size * u.rate);
+const unitPrice = u => Math.round(unitBase(u) * (1 + premiumPct(u) / 100));
+function features(u) { return [u.corner && 'Corner', u.park && 'Park facing', u.boulevard && 'Main boulevard'].filter(Boolean); }
+
+function buildSaleSchedule(p) {
+  const total = Math.round(p.total), start = p.start;
+  const down = Math.round(total * p.downPct / 100);
+  const balloons = [];
+  if (+p.allocPct > 0) balloons.push({ label: 'On allocation / balloting', amount: Math.round(total * p.allocPct / 100), due: addMonths(start, +p.allocMonth || 12) });
+  if (+p.possPct > 0) balloons.push({ label: 'On possession', amount: Math.round(total * p.possPct / 100), due: addMonths(start, +p.possMonth || +p.months || 36) });
+  const freq = +p.freq || 1, n = Math.floor((+p.months || 0) / freq);
+  let rest = total - down - sum(balloons, b => b.amount);
+  const items = [{ label: 'Down payment', amount: down, due: start }];
+  if (n > 0) {
+    const each = Math.floor(rest / n);
+    for (let i = 1; i <= n; i++) items.push({ label: `Installment ${i}/${n}`, amount: i === n ? rest - each * (n - 1) : each, due: addMonths(start, i * freq) });
+  } else items[0].amount += rest;
+  items.push(...balloons);
+  items.sort((a, b) => a.due.localeCompare(b.due));
+  return items.filter(i => i.amount > 0).map((it, i) => ({ ...it, no: i + 1 }));
+}
+function buildLeaseSchedule(p) {
+  const items = [];
+  if (+p.deposit > 0) items.push({ label: 'Security deposit', amount: Math.round(+p.deposit), due: p.start });
+  for (let i = 0; i < +p.months; i++) {
+    const yr = Math.floor(i / 12);
+    items.push({ label: `Rent month ${i + 1}`, amount: Math.round(+p.rent * Math.pow(1 + (+p.escalationPct || 0) / 100, yr)), due: addMonths(p.start, i) });
+  }
+  return items.map((it, i) => ({ ...it, no: i + 1 }));
+}
+
+/* ===================== Ledger engine ===================== */
+let LCACHE = null;
+function invalidate() { LCACHE = null; }
+function fineFor(item, base, lateDays) {
+  const s = DB.settings;
+  if (lateDays <= +s.graceDays || base <= 0) return 0;
+  let f = s.fineMode === 'flat' ? +s.fineFlat * lateDays : base * (+s.finePct / 100) * Math.ceil(lateDays / 30);
+  const cap = item.amount * (+s.fineCapPct / 100);
+  if (+s.fineCapPct > 0) f = Math.min(f, cap);
+  return Math.round(f);
+}
+function ledger(c, asOf = today()) {
+  const items = c.schedule.map(s => ({ ...s, paid: 0, paidOn: null, fine: 0, lateDays: 0, state: 'upcoming' }));
+  const pays = DB.payments.filter(p => p.contractId === c.id).sort((a, b) => a.date.localeCompare(b.date));
+  const instPays = pays.filter(p => p.applyTo === 'installment');
+  let idx = 0, credit = 0;
+  for (const p of instPays) {
+    let amt = p.amount;
+    while (amt > 0 && idx < items.length) {
+      const it = items[idx], need = it.amount - it.paid, take = Math.min(need, amt);
+      it.paid += take; amt -= take;
+      if (it.paid >= it.amount) { it.paidOn = p.date; idx++; }
+    }
+    credit += amt;
+  }
+  const s = DB.settings;
+  const active = c.status === 'active';
+  for (const it of items) {
+    const end = it.paidOn || asOf;
+    const late = diffDays(end, it.due);
+    if (it.paidOn) { it.state = 'paid'; it.lateDays = Math.max(0, late); it.fine = fineFor(it, it.amount, late); }
+    else if (it.due <= asOf) {
+      it.lateDays = Math.max(0, late);
+      it.state = it.paid > 0 ? 'partial' : 'overdue';
+      it.fine = active ? fineFor(it, it.amount - it.paid, late) : 0;
+    } else it.state = it.paid > 0 ? 'partial' : 'upcoming';
+  }
+  const total = sum(items, i => i.amount), paid = sum(items, i => i.paid);
+  const dueItems = items.filter(i => i.due <= asOf);
+  const overdue = active ? sum(dueItems, i => i.amount - i.paid) : 0;
+  const missed = active ? dueItems.filter(i => i.paid < i.amount && i.lateDays > +s.graceDays).length : 0;
+  const fines = sum(items, i => i.fine);
+  const finePaid = sum(pays.filter(p => p.applyTo === 'fine'), p => p.amount);
+  const fees = sum(pays.filter(p => p.applyTo === 'fee'), p => p.amount);
+  const waived = sum(c.waivers || [], w => w.amount);
+  const fineBal = Math.max(0, fines - finePaid - waived);
+  const next = items.find(i => i.paid < i.amount);
+  const maxLate = active ? Math.max(0, ...dueItems.filter(i => i.paid < i.amount).map(i => i.lateDays)) : 0;
+  return { items, total, paid, balance: total - paid, overdue, missed, fines, finePaid, waived, fineBal, fees, credit, next, maxLate, collected: paid + finePaid + fees + credit };
+}
+function L(c) { if (!LCACHE) LCACHE = new Map(); if (!LCACHE.has(c.id)) LCACHE.set(c.id, ledger(c)); return LCACHE.get(c.id); }
+const activeContracts = (kind) => DB.contracts.filter(c => c.status === 'active' && (!kind || c.kind === kind));
+function contractOfUnit(uid_) { return DB.contracts.find(c => c.unitId === uid_ && c.status !== 'cancelled'); }
+function refreshUnitStatus(c) {
+  const u = byId('units', c.unitId); if (!u) return;
+  if (c.status === 'cancelled') { u.status = 'available'; return; }
+  if (c.kind === 'lease') { u.status = c.status === 'active' ? 'leased' : 'available'; return; }
+  const l = ledger(c);
+  if (l.balance <= 0) { u.status = 'sold'; if (c.status === 'active') c.status = 'completed'; } else u.status = 'booked';
+}
+
+/* ===================== Demo seed ===================== */
+function seedDemo() {
+  const db = emptyDB(); DB = db;
+  let seed = 20261126; const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const T = today();
+  // Units
+  const addUnits = (block, type, from, to, size, rate) => { for (let n = from; n <= to; n++) db.units.push({ id: uid(), block, number: String(n), type, size, rate, corner: rnd() < .12, park: rnd() < .12, boulevard: rnd() < .08, status: 'available', notes: '' }); };
+  addUnits('A', 'Residential Plot', 1, 40, 5, 520000);
+  addUnits('B', 'Residential Plot', 1, 32, 10, 480000);
+  addUnits('C', 'Residential Plot', 1, 20, 20, 450000);
+  addUnits('Villas', 'House', 1, 16, 10, 1350000);
+  addUnits('CB', 'Commercial Plot', 1, 12, 8, 1900000);
+  addUnits('Plaza-1', 'Shop/Office', 1, 14, 2, 2600000);
+  db.units.filter(u => rnd() < .05).forEach(u => u.status = 'hold');
+  // Dealers
+  ['Al-Noor Estate', 'Lahore Property Hub', 'Capital Marketing', 'Direct (in-house)'].forEach((name, i) => db.dealers.push({ id: uid(), name, phone: '03' + (20 + i) + '1' + String(1000000 + Math.floor(rnd() * 8999999)).slice(0, 7), commissionPct: i === 3 ? 0 : [1.5, 1, 2][i] }));
+  // Members
+  const first = ['Ahmed', 'Bilal', 'Usman', 'Hamza', 'Ali', 'Fatima', 'Ayesha', 'Zainab', 'Imran', 'Saad', 'Hina', 'Omar', 'Sana', 'Kamran', 'Noor', 'Tariq', 'Mariam', 'Faisal', 'Rabia', 'Danish', 'Asma', 'Shahid', 'Iqra', 'Waqas', 'Mehwish', 'Junaid', 'Sadia', 'Adnan', 'Huma', 'Yasir'];
+  const last = ['Khan', 'Malik', 'Butt', 'Chaudhry', 'Sheikh', 'Qureshi', 'Raza', 'Iqbal', 'Siddiqui', 'Mirza', 'Hussain', 'Javed', 'Aslam', 'Rana'];
+  const cities = ['Lahore', 'Lahore', 'Lahore', 'Faisalabad', 'Gujranwala', 'Dubai (UAE)', 'London (UK)', 'Riyadh (KSA)', 'Islamabad'];
+  for (let i = 0; i < 48; i++) {
+    const city = pick(cities);
+    db.members.push({ id: uid(), regNo: 'M-' + (2001 + i), name: pick(first) + ' ' + pick(last), cnic: `35202-${String(1000000 + Math.floor(rnd() * 8999999))}-${Math.floor(rnd() * 9) + 1}`, phone: '03' + String(Math.floor(rnd() * 5)) + String(Math.floor(rnd() * 10)) + String(1000000 + Math.floor(rnd() * 8999999)), email: '', city, overseas: /\(/.test(city), address: '', nominee: '', kyc: rnd() < .85 ? 'verified' : 'pending', joined: addDays(T, -Math.floor(rnd() * 900)), notes: '' });
+  }
+  // Sale contracts with realistic payment behaviour
+  const sellable = db.units.filter(u => u.status === 'available' && u.type !== 'Shop/Office');
+  const members = [...db.members];
+  for (let i = 0; i < 46; i++) {
+    const u = sellable.splice(Math.floor(rnd() * sellable.length), 1)[0]; if (!u) break;
+    const m = pick(members);
+    const start = addDays(T, -Math.floor(30 + rnd() * 700));
+    const cash = rnd() < .1;
+    const plan = cash ? { downPct: 100, months: 0, freq: 1, allocPct: 0, possPct: 0 } : { downPct: pick([20, 25, 25, 30]), months: pick([24, 36, 36, 48]), freq: pick([1, 1, 3]), allocPct: 10, allocMonth: 12, possPct: 10 };
+    plan.possMonth = plan.months || 0;
+    const discountPct = cash ? 5 : (rnd() < .2 ? 2 : 0);
+    const price = Math.round(unitPrice(u) * (1 - discountPct / 100));
+    const c = { id: uid(), kind: 'sale', fileNo: 'PVC-' + (++db.settings.fileSeq), unitId: u.id, memberId: m.id, dealerId: pick(db.dealers).id, date: start, listPrice: unitPrice(u), discountPct, price, plan, schedule: buildSaleSchedule({ total: price, start, ...plan }), status: 'active', waivers: [], transfers: [], notes: '' };
+    db.contracts.push(c);
+    const r = rnd(); const prof = r < .62 ? 'good' : r < .82 ? 'late' : 'default';
+    const stopAt = prof === 'default' ? Math.floor(2 + rnd() * 6) : 999;
+    c.schedule.forEach((it, k) => {
+      if (k >= stopAt) return;
+      const delay = prof === 'good' ? Math.floor(rnd() * 8) - 3 : prof === 'late' ? (rnd() < .5 ? Math.floor(12 + rnd() * 45) : Math.floor(rnd() * 6)) : Math.floor(rnd() * 20);
+      const d = addDays(it.due, k === 0 ? 0 : delay);
+      if (d > T) return;
+      db.payments.push({ id: uid(), contractId: c.id, date: d, amount: it.amount, method: pick(METHODS.slice(0, 5)), ref: 'TRX' + Math.floor(rnd() * 1e8), applyTo: 'installment', receiptNo: 'R-' + (++db.settings.receiptSeq), note: '' });
+    });
+    u.status = 'booked';
+  }
+  // Pay some fines
+  for (const c of db.contracts) { const l = ledger(c); if (l.fines > 0 && l.overdue === 0 && rnd() < .6) db.payments.push({ id: uid(), contractId: c.id, date: addDays(T, -Math.floor(rnd() * 40)), amount: l.fines, method: 'Bank deposit', ref: 'FINE', applyTo: 'fine', receiptNo: 'R-' + (++db.settings.receiptSeq), note: 'Late payment surcharge' }); }
+  db.contracts.forEach(refreshUnitStatus);
+  // Leases
+  const shops = db.units.filter(u => u.type === 'Shop/Office' && u.status === 'available').slice(0, 5);
+  const tenants = ['Fresh Mart Grocers', 'City Pharmacy', 'Bean & Brew Café', 'QuickFix Mobiles', 'Smile Dental Clinic'];
+  shops.forEach((u, i) => {
+    const m = { id: uid(), regNo: 'T-' + (301 + i), name: tenants[i], cnic: '', phone: '0300' + (4000000 + i * 1111), email: '', city: 'Lahore', overseas: false, address: '', nominee: '', kyc: 'verified', joined: addDays(T, -400), notes: 'Commercial tenant' };
+    db.members.push(m);
+    const start = addMonths(T, -(6 + i * 3)); const rent = [180000, 150000, 220000, 90000, 160000][i];
+    const p = { start, months: 36, rent, escalationPct: 10, deposit: rent * 3 };
+    const c = { id: uid(), kind: 'lease', fileNo: 'LSE-' + (101 + i), unitId: u.id, memberId: m.id, dealerId: null, date: start, price: 0, plan: p, schedule: buildLeaseSchedule(p), status: 'active', waivers: [], transfers: [], notes: '' };
+    db.contracts.push(c);
+    c.schedule.forEach((it, k) => { if (i === 3 && k > 4) return; const d = addDays(it.due, i === 2 ? 15 : 2); if (d <= T) db.payments.push({ id: uid(), contractId: c.id, date: d, amount: it.amount, method: 'Online transfer', ref: '', applyTo: 'installment', receiptNo: 'R-' + (++db.settings.receiptSeq), note: '' }); });
+    u.status = 'leased';
+  });
+  // Dealer payouts
+  db.dealers.forEach(d => { if (d.commissionPct > 0) db.payouts.push({ id: uid(), dealerId: d.id, date: addDays(T, -30), amount: Math.round(rnd() * 400000 + 200000), note: 'Commission payout' }); });
+  // Compliance register
+  const comp = [
+    ['Deposit withholding tax (236C/236K) collected on transfers', 'FBR / Tax', 'Finance', 15, 'monthly'],
+    ['File monthly sales tax on services return (PRA)', 'FBR / Tax', 'Finance', 18, 'monthly'],
+    ['Annual income tax return & audited accounts', 'FBR / Tax', 'CFO', 120, 'yearly'],
+    ['Quarterly withholding statements', 'FBR / Tax', 'Finance', -5, 'quarterly'],
+    ['Renew project registration with Punjab real estate regulator', 'LDA / PRERA', 'Legal', 60, 'yearly'],
+    ['Submit development progress report to LDA', 'LDA / PRERA', 'Projects', 25, 'quarterly'],
+    ['Verify approved layout plan vs. plots on sale (no over-selling)', 'LDA / PRERA', 'CFO', 7, 'monthly'],
+    ['KYC/CDD review of new members & overseas buyers', 'AML / KYC', 'Compliance', 3, 'monthly'],
+    ['File STR/CTR with FMU where required', 'AML / KYC', 'Compliance', 10, 'monthly'],
+    ['Escrow / development account reconciliation', 'Banking', 'Finance', 5, 'monthly'],
+    ['Bank covenant compliance certificate', 'Banking', 'CFO', 40, 'quarterly'],
+    ['Board meeting — collections & development review', 'Board / Corporate', 'CEO Office', 21, 'quarterly'],
+    ['SECP annual return', 'Board / Corporate', 'Company Secretary', 90, 'yearly'],
+    ['Road & sewerage works — Block C milestone sign-off', 'Development', 'Projects', -12, 'none'],
+    ['Renew insurance on site plant & machinery', 'Legal', 'Admin', 45, 'yearly']
+  ];
+  comp.forEach(([title, cat, owner, d, rec]) => db.compliance.push({ id: uid(), title, cat, owner, due: addDays(T, d), recurrence: rec, status: 'open', notes: '' }));
+  // Leads
+  [['Kashif Mehmood', '5 Marla A block', 'Facebook'], ['Saira Anwar', '10 Marla house', 'Walk-in'], ['Rizwan Ul Haq', 'Commercial plot', 'Dealer'], ['Hassan Ali (UK)', '1 Kanal', 'Website'], ['Nadia Farooq', '5 Marla', 'Referral'], ['Zeeshan Akhtar', 'Shop on lease', 'Walk-in'], ['Amna Tariq', '10 Marla B block', 'Facebook'], ['Farhan Sabir', 'Villa', 'Expo']].forEach(([name, interest, source], i) => db.leads.push({ id: uid(), name, phone: '0321' + (5550000 + i * 137), interest, source, stage: LEAD_STAGES[i % 5], followUp: addDays(T, i - 2), dealerId: pick(db.dealers).id, notes: '' }));
+  db.audit.unshift({ ts: new Date().toISOString(), action: 'Demo data loaded' });
+  return db;
+}
+
+/* ===================== Router & shell ===================== */
+const NAV = [
+  ['Overview'],
+  ['dashboard', '📊', 'Dashboard'],
+  ['Sales'],
+  ['inventory', '🏘️', 'Inventory'],
+  ['calculator', '🧮', 'Installment calculator'],
+  ['members', '👥', 'Registered members'],
+  ['contracts', '📁', 'Files & bookings'],
+  ['leases', '🏬', 'Leasing'],
+  ['Finance'],
+  ['payments', '💳', 'Payments & receipts'],
+  ['defaulters', '⚠️', 'Defaulters & fines'],
+  ['dealers', '🤝', 'Dealers & commission'],
+  ['reports', '📈', 'Reports'],
+  ['Control'],
+  ['compliance', '✅', 'Compliance register'],
+  ['leads', '📞', 'Leads / CRM'],
+  ['audit', '🕘', 'Audit log'],
+  ['settings', '⚙️', 'Settings & policies']
+];
+const UI = { inv: { block: '', type: '', status: '', q: '', mode: 'map' }, mem: { q: '' }, con: { q: '', status: 'active', kind: 'sale' }, pay: { month: today().slice(0, 7), q: '', method: '' }, comp: { cat: '', status: 'open' } };
+function route() { return (location.hash.slice(1) || 'dashboard').split('?')[0]; }
+function render() {
+  const r = route(), s = DB.settings;
+  $('#orgName').textContent = s.orgName; $('#orgSub').textContent = s.orgSub;
+  $('#nav').innerHTML = NAV.map(n => n.length === 1 ? `<div class="sec">${esc(n[0])}</div>` : `<a href="#${n[0]}" class="${r === n[0] ? 'on' : ''}"><span class="ic">${n[1]}</span>${esc(n[2])}</a>`).join('');
+  const v = VIEWS[r] || VIEWS.dashboard;
+  const item = NAV.find(n => n[0] === r);
+  $('#title').textContent = item ? item[2] : 'Dashboard';
+  document.title = (item ? item[2] + ' — ' : '') + s.orgName;
+  $('#topActions').innerHTML = `<button class="btn" data-act="newPayment">💳 Receive payment</button><button class="btn pri" data-act="newBooking">＋ New booking</button>`;
+  const out = v();
+  $('#view').innerHTML = typeof out === 'string' ? out : out.html;
+  if (out.after) out.after();
+  $('#side').classList.remove('open');
+}
+window.addEventListener('hashchange', render);
+
+/* ===================== Modal & print ===================== */
+function openModal(title, body, footer = '', onMount) {
+  $('#modalRoot').innerHTML = `<div class="modal-bg" data-act="closeBg"><div class="modal" role="dialog" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button class="x" data-act="close" aria-label="Close">×</button></header><div class="body">${body}</div>${footer ? `<footer>${footer}</footer>` : ''}</div></div>`;
+  if (onMount) onMount($('#modalRoot .modal'));
+}
+function closeModal() { $('#modalRoot').innerHTML = ''; }
+function printDoc(html) { $('#print').innerHTML = `<div class="doc">${html}</div>`; setTimeout(() => window.print(), 50); }
+function docHeader(title, right = '') {
+  const s = DB.settings;
+  return `<div class="hd"><div><h1>${esc(s.orgName)}</h1><div>${esc(s.address)} ${s.phone ? '· ' + esc(s.phone) : ''}</div></div><div style="text-align:right"><b>${esc(title)}</b><div>${right}</div><div>Printed ${fmtDate(today())}</div></div></div>`;
+}
+
+/* ===================== Small render helpers ===================== */
+function pill(state) {
+  const map = { available: 'ok', paid: 'ok', verified: 'ok', done: 'ok', completed: 'ok', active: 'info', booked: 'info', upcoming: 'mute', hold: 'hold', partial: 'warn', pending: 'warn', leased: 'warn', open: 'warn', overdue: 'bad', cancelled: 'bad', sold: 'mute', lost: 'mute', 'cancel notice': 'bad', new: 'info', contacted: 'info', 'site visit': 'hold', negotiation: 'warn' };
+  return `<span class="pill p-${map[state] || 'mute'}">${esc(state)}</span>`;
+}
+function kpi(lbl, val, sub = '', cls = '') { return `<div class="card kpi"><div class="lbl">${lbl}</div><div class="val ${cls}">${val}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`; }
+function table(head, rows, foot) {
+  return `<div class="tbl-wrap"><table><thead><tr>${head.map(h => `<th class="${h.startsWith('#') ? 'n' : ''}">${esc(h.replace(/^#/, ''))}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${head.length}" class="muted">Nothing to show.</td></tr>`}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table></div>`;
+}
+function barChart(data, { h = 180, cls = '', fmtV = fmtShort } = {}) {
+  const w = 420, pad = 6, max = Math.max(1, ...data.map(d => d.v)), bw = (w - pad) / data.length;
+  const bars = data.map((d, i) => { const bh = (d.v / max) * (h - 40); const x = pad + i * bw + bw * .15; return `<rect class="bar ${d.cls || cls}" x="${x}" y="${h - 20 - bh}" width="${bw * .7}" height="${bh}" rx="3"><title>${esc(d.l)}: ${esc(fmtV(d.v))}</title></rect><text x="${x + bw * .35}" y="${h - 6}" text-anchor="middle">${esc(d.l)}</text>`; }).join('');
+  return `<div class="chart"><svg viewBox="0 0 ${w} ${h}" role="img"><text x="${pad}" y="12">max ${esc(fmtV(max))}</text><line x1="${pad}" x2="${w}" y1="${h - 20}" y2="${h - 20}" stroke="currentColor" stroke-opacity=".15"/>${bars}</svg></div>`;
+}
+function opt(list, sel, label = x => x, val = x => x) { return list.map(x => `<option value="${esc(val(x))}" ${String(val(x)) === String(sel) ? 'selected' : ''}>${esc(label(x))}</option>`).join(''); }
+function formData(form) { const o = {}; new FormData(form).forEach((v, k) => o[k] = v); $$('input[type=checkbox]', form).forEach(c => o[c.name] = c.checked); return o; }
+
+/* ===================== Aggregates ===================== */
+function aging() {
+  const b = { '1–30 days': 0, '31–60 days': 0, '61–90 days': 0, '90+ days': 0 };
+  for (const c of activeContracts()) for (const it of L(c).items) {
+    if (it.due > today() || it.paid >= it.amount) continue;
+    const d = diffDays(today(), it.due), o = it.amount - it.paid;
+    if (d <= 30) b['1–30 days'] += o; else if (d <= 60) b['31–60 days'] += o; else if (d <= 90) b['61–90 days'] += o; else b['90+ days'] += o;
+  }
+  return b;
+}
+function collectionsByMonth(n = 12) {
+  const keys = []; for (let i = n - 1; i >= 0; i--) keys.push(monthKey(addMonths(today().slice(0, 8) + '01', -i)));
+  const m = Object.fromEntries(keys.map(k => [k, 0]));
+  DB.payments.forEach(p => { const k = monthKey(p.date); if (k in m) m[k] += p.amount; });
+  return keys.map(k => ({ l: monthLabel(k), v: m[k], k }));
+}
+function dueInMonth(k) { let d = 0; for (const c of activeContracts()) for (const it of c.schedule) if (monthKey(it.due) === k) d += it.amount; return d; }
+function defaulters() { return activeContracts().map(c => ({ c, l: L(c) })).filter(x => x.l.overdue > 0 && x.l.maxLate > +DB.settings.graceDays).sort((a, b) => b.l.maxLate - a.l.maxLate); }
+
+/* ===================== Views ===================== */
+const VIEWS = {};
+
+VIEWS.dashboard = () => {
+  const units = DB.units, s = DB.settings;
+  const cnt = st => units.filter(u => u.status === st).length;
+  const sales = DB.contracts.filter(c => c.kind === 'sale' && c.status !== 'cancelled');
+  const booked = sum(sales, c => c.price);
+  const allL = activeContracts().map(c => L(c));
+  const receivable = sum(sales.filter(c => c.status === 'active'), c => L(c).balance);
+  const overdue = sum(allL, l => l.overdue), fineBal = sum(allL, l => l.fineBal);
+  const collected = sum(DB.payments, p => p.amount);
+  const mk = monthKey(today()), dueM = dueInMonth(mk), colM = sum(DB.payments.filter(p => monthKey(p.date) === mk), p => p.amount);
+  const defs = defaulters(), cancelRisk = defs.filter(d => d.l.missed >= +s.cancelAfterMissed);
+  const compOver = DB.compliance.filter(c => c.status === 'open' && c.due < today()), compSoon = DB.compliance.filter(c => c.status === 'open' && c.due >= today() && diffDays(c.due, today()) <= 30);
+  const kycPend = DB.members.filter(m => m.kyc !== 'verified' && DB.contracts.some(c => c.memberId === m.id && c.status === 'active'));
+  const leasesL = activeContracts('lease').map(c => L(c));
+  const ag = aging();
+  const avail = units.filter(u => u.status === 'available');
+  const alerts = [];
+  if (cancelRisk.length) alerts.push(['bad', `<b>${cancelRisk.length} file(s)</b> have missed ${s.cancelAfterMissed}+ installments — eligible for cancellation notice.`, '#defaulters']);
+  if (compOver.length) alerts.push(['bad', `<b>${compOver.length} compliance item(s)</b> are past due.`, '#compliance']);
+  if (kycPend.length) alerts.push(['warn', `<b>${kycPend.length} active member(s)</b> have pending KYC — complete CDD before accepting further payments.`, '#members']);
+  if (compSoon.length) alerts.push(['info', `${compSoon.length} compliance item(s) due in the next 30 days.`, '#compliance']);
+  if (colM < dueM * .8) alerts.push(['warn', `This month's collections are ${dueM ? Math.round(colM / dueM * 100) : 0}% of scheduled dues.`, '#payments']);
+  if (!alerts.length) alerts.push(['ok', 'All clear — no urgent items.', '']);
+  const recent = [...DB.payments].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
+  return `
+  <div class="grid kpis">
+    ${kpi('Inventory', `${avail.length} <span class="muted small">available</span>`, `${units.length} units · ${cnt('booked')} booked · ${cnt('sold')} sold · ${cnt('leased')} leased · ${cnt('hold')} hold`)}
+    ${kpi('Sales booked', fmtShort(booked), `${sales.length} files · stock value ${fmtShort(sum(avail, unitPrice))}`)}
+    ${kpi('Collected to date', fmtShort(collected), 'All installments, fines, fees & rent')}
+    ${kpi('Receivable (sales)', fmtShort(receivable), 'Balance on active files')}
+    ${kpi('Overdue now', fmtShort(overdue), `${defs.length} defaulter(s)`, overdue ? 'neg' : '')}
+    ${kpi('Fines outstanding', fmtShort(fineBal), `Grace ${s.graceDays} days · ${s.fineMode === 'flat' ? fmt(s.fineFlat) + '/day' : s.finePct + '%/month'}`)}
+    ${kpi('This month', `${dueM ? Math.round(colM / dueM * 100) : 0}%`, `${fmtShort(colM)} collected of ${fmtShort(dueM)} due`, colM >= dueM ? 'pos' : '')}
+    ${kpi('Rental income', fmtShort(sum(leasesL, l => l.items.find(i => i.due <= today() && monthKey(i.due) === mk)?.amount || 0)) + '<span class="muted small">/mo</span>', `${leasesL.length} active leases · overdue ${fmtShort(sum(leasesL, l => l.overdue))}`)}
+  </div>
+  <div class="grid two" style="margin-top:14px">
+    <div class="card"><h3>Needs attention</h3>${alerts.map(([k, t, href]) => `<div class="alert ${k}"><div style="flex:1">${t}</div>${href ? `<a href="${href}">Open →</a>` : ''}</div>`).join('')}</div>
+    <div class="card"><h3>Collections — last 12 months</h3>${barChart(collectionsByMonth())}</div>
+    <div class="card"><h3>Overdue aging</h3>${barChart(Object.entries(ag).map(([l, v], i) => ({ l, v, cls: i >= 2 ? 'bad' : i === 1 ? 'alt' : '' })))}</div>
+    <div class="card"><h3>Recent receipts</h3>${table(['Date', 'Receipt', 'File', 'Member', '#Amount'], recent.map(p => { const c = byId('contracts', p.contractId); return `<tr class="click" data-act="receipt" data-id="${p.id}"><td>${fmtDate(p.date)}</td><td>${esc(p.receiptNo)}</td><td>${esc(c?.fileNo)}</td><td>${esc(member(c?.memberId).name)}</td><td class="n">${fmt(p.amount)}</td></tr>`; }))}</div>
+  </div>`;
+};
+
+VIEWS.inventory = () => {
+  const f = UI.inv;
+  const blocks = [...new Set(DB.units.map(u => u.block))];
+  let list = DB.units.filter(u => (!f.block || u.block === f.block) && (!f.type || u.type === f.type) && (!f.status || u.status === f.status) && (!f.q || (unitName(u) + ' ' + u.type).toLowerCase().includes(f.q.toLowerCase())));
+  const ctrl = `<div class="row" style="margin-bottom:12px">
+    <input placeholder="Search e.g. A-12" data-f="inv.q" value="${esc(f.q)}" style="width:150px">
+    <select data-f="inv.block"><option value="">All blocks</option>${opt(blocks, f.block)}</select>
+    <select data-f="inv.type"><option value="">All types</option>${opt(TYPES, f.type)}</select>
+    <select data-f="inv.status"><option value="">Any status</option>${opt(UNIT_STATUS, f.status)}</select>
+    <button class="btn ${f.mode === 'map' ? 'pri' : ''} sm" data-act="invMode" data-v="map">Map</button><button class="btn ${f.mode === 'table' ? 'pri' : ''} sm" data-act="invMode" data-v="table">Table</button>
+    <span class="spacer"></span><button class="btn" data-act="addUnits">＋ Add units</button><button class="btn" data-act="exportUnits">⬇ CSV</button></div>
+    <div class="legend" style="margin-bottom:10px">${UNIT_STATUS.map(s => `<span><i class="st-${s}"></i>${s} (${list.filter(u => u.status === s).length})</span>`).join('')}<span>★ = premium location</span></div>`;
+  let body;
+  if (f.mode === 'map') {
+    body = `<div class="blocks">${[...new Set(list.map(u => u.block))].map(b => { const us = list.filter(u => u.block === b); return `<div class="card"><h3>Block ${esc(b)} <span class="muted small">· ${us.length} units · ${us.filter(u => u.status === 'available').length} available</span></h3><div class="tiles">${us.map(u => `<button class="tile st-${u.status}" data-act="unit" data-id="${u.id}" title="${esc(unitName(u) + ' · ' + u.type + ' · ' + sizeLabel(u.size) + ' · ' + fmt(unitPrice(u)))}">${features(u).length ? '<span class="fx">★</span>' : ''}${esc(u.number)}<small>${esc(sizeLabel(u.size))}</small></button>`).join('')}</div></div>`; }).join('') || '<div class="card muted">No units match.</div>'}</div>`;
+  } else {
+    body = table(['Unit', 'Type', 'Size', 'Features', '#Rate/marla', '#Price', 'Status', 'Holder'], list.map(u => { const c = contractOfUnit(u.id); return `<tr class="click" data-act="unit" data-id="${u.id}"><td class="b">${esc(unitName(u))}</td><td>${esc(u.type)}</td><td>${esc(sizeLabel(u.size))}</td><td>${esc(features(u).join(', '))}</td><td class="n">${fmt(u.rate)}</td><td class="n">${fmt(unitPrice(u))}</td><td>${pill(u.status)}</td><td>${c ? esc(member(c.memberId).name) : ''}</td></tr>`; }));
+  }
+  return ctrl + body;
+};
+
+VIEWS.calculator = () => ({
+  html: `<div class="grid two"><div class="card"><h3>Plan inputs</h3>${planForm({ withUnit: true })}</div><div class="card" id="calcOut"></div></div>`,
+  after() { bindPlanForm($('#view'), '#calcOut', true); }
+});
+
+function planForm({ withUnit, unitId, memberId, forBooking }) {
+  const s = DB.settings;
+  const units = DB.units.filter(u => u.status === 'available' || u.id === unitId);
+  return `<form class="form" id="planForm" onsubmit="return false">
+    ${forBooking ? `<label class="f full">Member<select name="memberId" required><option value="">— select registered member —</option>${opt([...DB.members].sort((a, b) => a.name.localeCompare(b.name)), memberId, m => `${m.name} · ${m.regNo} · ${m.cnic || m.phone}`, m => m.id)}</select></label>` : ''}
+    ${withUnit ? `<label class="f full">Unit (optional for calculator)<select name="unitId" ${forBooking ? 'required' : ''}><option value="">— manual price —</option>${opt(units, unitId, u => `${unitName(u)} · ${u.type} · ${sizeLabel(u.size)} · ${fmt(unitPrice(u))}`, u => u.id)}</select></label>` : ''}
+    <label class="f">Size (marla)<input name="size" type="number" step="0.5" value="5"></label>
+    <label class="f">Rate per marla<input name="rate" type="number" value="520000"></label>
+    <label class="chk"><input type="checkbox" name="corner"> Corner (+${s.cornerPct}%)</label>
+    <label class="chk"><input type="checkbox" name="park"> Park facing (+${s.parkPct}%)</label>
+    <label class="chk"><input type="checkbox" name="boulevard"> Main boulevard (+${s.boulevardPct}%)</label>
+    <label class="f">Discount %<input name="discountPct" type="number" step="0.5" value="0"></label>
+    <label class="f">Down payment %<input name="downPct" type="number" step="1" value="${s.defaultDownPct}"></label>
+    <label class="f">Tenure (months, 0 = cash)<input name="months" type="number" value="${s.defaultMonths}"></label>
+    <label class="f">Frequency<select name="freq">${opt([[1, 'Monthly'], [3, 'Quarterly'], [6, 'Half-yearly']], s.defaultFreq, x => x[1], x => x[0])}</select></label>
+    <label class="f">Balloon on allocation %<input name="allocPct" type="number" value="${s.allocPct}"></label>
+    <label class="f">…after month<input name="allocMonth" type="number" value="${s.allocMonth}"></label>
+    <label class="f">Balloon on possession %<input name="possPct" type="number" value="${s.possPct}"></label>
+    <label class="f">…after month<input name="possMonth" type="number" value="${s.possMonth}"></label>
+    <label class="f">Start / booking date<input name="start" type="date" value="${today()}"></label>
+    ${forBooking ? `<label class="f">Dealer<select name="dealerId"><option value="">— none —</option>${opt(DB.dealers, '', d => `${d.name} (${d.commissionPct}%)`, d => d.id)}</select></label><label class="f full">Notes<input name="notes"></label>` : ''}
+    <div class="full row"><button type="button" class="btn sm" data-act="presetCash">Cash (${s.cashDiscountPct}% off)</button><button type="button" class="btn sm" data-act="preset" data-p="25,24,1">25% · 2 yr monthly</button><button type="button" class="btn sm" data-act="preset" data-p="25,36,1">25% · 3 yr monthly</button><button type="button" class="btn sm" data-act="preset" data-p="20,48,3">20% · 4 yr quarterly</button></div>
+  </form>`;
+}
+function readPlan(form) {
+  const d = formData(form), s = DB.settings;
+  const u = d.unitId ? byId('units', d.unitId) : null;
+  let base, prem;
+  if (u) { base = unitBase(u); prem = premiumPct(u); }
+  else { base = num(d.size) * num(d.rate); prem = (d.corner ? +s.cornerPct : 0) + (d.park ? +s.parkPct : 0) + (d.boulevard ? +s.boulevardPct : 0); }
+  const list = Math.round(base * (1 + prem / 100));
+  const total = Math.round(list * (1 - num(d.discountPct) / 100));
+  const plan = { downPct: num(d.downPct), months: num(d.months), freq: num(d.freq) || 1, allocPct: num(d.allocPct), allocMonth: num(d.allocMonth), possPct: num(d.possPct), possMonth: num(d.possMonth) };
+  const start = d.start || today();
+  return { d, u, base, prem, list, total, plan, start, schedule: buildSaleSchedule({ total, start, ...plan }) };
+}
+function planSummaryHTML(p, compact) {
+  const inst = p.schedule.filter(i => i.label.startsWith('Installment'));
+  const s = DB.settings;
+  const poss = p.u ? p.u.size * s.possessionPerMarla : 0;
+  return `<h3>${p.u ? esc(unitName(p.u) + ' · ' + p.u.type + ' · ' + sizeLabel(p.u.size)) : 'Plan result'}</h3>
+  <div class="sum-grid">
+    <div><span>Base price</span><b>${fmt(p.base)}</b></div>
+    <div><span>Location premium</span><b>${p.prem}% · ${fmt(p.list - p.base)}</b></div>
+    <div><span>Discount</span><b>${fmt(p.list - p.total)}</b></div>
+    <div><span>Net price</span><b>${fmt(p.total)}</b></div>
+    <div><span>Down payment</span><b>${fmt(p.schedule[0]?.amount)}</b></div>
+    <div><span>${inst.length} × ${p.plan.freq === 1 ? 'monthly' : p.plan.freq === 3 ? 'quarterly' : 'half-yearly'}</span><b>${inst.length ? fmt(inst[0].amount) : '—'}</b></div>
+    ${poss ? `<div><span>Possession charges (separate)</span><b>${fmt(poss)}</b></div>` : ''}
+    <div><span>Last payment</span><b>${fmtDate(p.schedule[p.schedule.length - 1]?.due)}</b></div>
+  </div>
+  ${p.plan.downPct + p.plan.allocPct + p.plan.possPct > 100 ? '<div class="alert bad">Down payment + balloons exceed 100% of price.</div>' : ''}
+  ${compact ? '' : table(['#', 'Payment', 'Due date', '#Amount', '#Cumulative'], (() => { let cum = 0; return p.schedule.map(i => { cum += i.amount; return `<tr><td>${i.no}</td><td>${esc(i.label)}</td><td>${fmtDate(i.due)}</td><td class="n">${fmt(i.amount)}</td><td class="n">${fmt(cum)}</td></tr>`; }); })(), `<tr><td colspan="3">Total</td><td class="n">${fmt(p.total)}</td><td></td></tr>`)}`;
+}
+function bindPlanForm(root, outSel, isCalc) {
+  const form = $('#planForm', root);
+  const syncUnit = () => { const u = byId('units', form.unitId?.value); ['size', 'rate', 'corner', 'park', 'boulevard'].forEach(k => { const el = form[k]; if (!el) return; el.disabled = !!u; if (u) { if (el.type === 'checkbox') el.checked = !!u[k]; else el.value = u[k]; } }); };
+  const upd = () => {
+    const p = readPlan(form);
+    $(outSel, root).innerHTML = planSummaryHTML(p, !isCalc) + (isCalc ? `<div class="row" style="margin-top:12px"><button class="btn" data-act="printPlan">🖨 Print quotation</button>${p.u ? `<button class="btn pri" data-act="bookFromCalc">Book ${esc(unitName(p.u))}</button>` : ''}</div>` : '');
+    root._plan = p;
+  };
+  form.addEventListener('input', e => { if (e.target.name === 'unitId') syncUnit(); upd(); });
+  form.addEventListener('change', upd);
+  root._upd = upd; root._sync = syncUnit;
+  syncUnit(); upd();
+}
+
+VIEWS.members = () => {
+  const q = UI.mem.q.toLowerCase();
+  const list = DB.members.filter(m => !q || [m.name, m.cnic, m.phone, m.regNo, m.city].join(' ').toLowerCase().includes(q));
+  return `<div class="row" style="margin-bottom:12px"><input placeholder="Search name, CNIC, phone, reg #" data-f="mem.q" value="${esc(UI.mem.q)}" style="width:260px"><span class="muted small">${list.length} members</span><span class="spacer"></span><button class="btn" data-act="exportMembers">⬇ CSV</button><button class="btn pri" data-act="newMember">＋ Register member</button></div>` +
+    table(['Reg #', 'Name', 'CNIC', 'Phone', 'City', 'KYC', '#Files', '#Balance', '#Overdue'], list.map(m => {
+      const cs = DB.contracts.filter(c => c.memberId === m.id && c.status === 'active');
+      const ov = sum(cs, c => L(c).overdue);
+      return `<tr class="click" data-act="member" data-id="${m.id}"><td>${esc(m.regNo)}</td><td class="b">${esc(m.name)}${m.overseas ? ' <span class="pill p-info">overseas</span>' : ''}</td><td>${esc(m.cnic)}</td><td>${esc(m.phone)}</td><td>${esc(m.city)}</td><td>${pill(m.kyc)}</td><td class="n">${cs.length}</td><td class="n">${fmt(sum(cs, c => L(c).balance))}</td><td class="n ${ov ? 'neg' : ''}">${ov ? fmt(ov) : '—'}</td></tr>`;
+    }));
+};
+
+function contractRow(c, noMember) {
+  const l = L(c), u = unit(c.unitId), m = member(c.memberId);
+  return `<tr class="click" data-act="contract" data-id="${c.id}"><td class="b">${esc(c.fileNo)}</td><td>${esc(unitName(u))}</td>${noMember ? '' : `<td>${esc(m.name)}</td>`}<td>${fmtDate(c.date)}</td><td class="n">${fmt(l.total)}</td><td class="n">${fmt(l.paid)}</td><td class="n">${fmt(l.balance)}</td><td class="n ${l.overdue ? 'neg' : ''}">${l.overdue ? fmt(l.overdue) : '—'}</td><td class="n">${l.fineBal ? fmt(l.fineBal) : '—'}</td><td>${l.next ? fmtDate(l.next.due) : '—'}</td><td>${pill(c.status)}</td></tr>`;
+}
+VIEWS.contracts = () => {
+  const f = UI.con, q = f.q.toLowerCase();
+  const list = DB.contracts.filter(c => c.kind === 'sale' && (!f.status || c.status === f.status) && (!q || [c.fileNo, member(c.memberId).name, unitName(unit(c.unitId))].join(' ').toLowerCase().includes(q))).sort((a, b) => b.date.localeCompare(a.date));
+  const ls = list.map(L);
+  return `<div class="row" style="margin-bottom:12px"><input placeholder="Search file #, member, unit" data-f="con.q" value="${esc(f.q)}" style="width:240px"><select data-f="con.status"><option value="">All</option>${opt(['active', 'completed', 'cancelled'], f.status)}</select><span class="spacer"></span><button class="btn" data-act="exportContracts">⬇ CSV</button><button class="btn pri" data-act="newBooking">＋ New booking</button></div>` +
+    table(['File #', 'Unit', 'Member', 'Booked', '#Price', '#Paid', '#Balance', '#Overdue', '#Fines', 'Next due', 'Status'], list.map(contractRow), `<tr><td colspan="4">${list.length} files</td><td class="n">${fmt(sum(ls, l => l.total))}</td><td class="n">${fmt(sum(ls, l => l.paid))}</td><td class="n">${fmt(sum(ls, l => l.balance))}</td><td class="n">${fmt(sum(ls, l => l.overdue))}</td><td class="n">${fmt(sum(ls, l => l.fineBal))}</td><td colspan="2"></td></tr>`);
+};
+
+VIEWS.leases = () => {
+  const list = DB.contracts.filter(c => c.kind === 'lease').sort((a, b) => a.status.localeCompare(b.status));
+  return `<div class="row" style="margin-bottom:12px"><span class="muted">Commercial units on rent with yearly escalation and security deposit.</span><span class="spacer"></span><button class="btn pri" data-act="newLease">＋ New lease</button></div>` +
+    table(['Lease #', 'Unit', 'Tenant', 'Start', 'Term', '#Current rent', 'Escalation', '#Deposit', '#Overdue', 'Ends', 'Status'], list.map(c => {
+      const l = L(c), u = unit(c.unitId);
+      const cur = [...c.schedule].reverse().find(i => i.due <= today() && i.label.startsWith('Rent')) || c.schedule.find(i => i.label.startsWith('Rent'));
+      return `<tr class="click" data-act="contract" data-id="${c.id}"><td class="b">${esc(c.fileNo)}</td><td>${esc(unitName(u))}</td><td>${esc(member(c.memberId).name)}</td><td>${fmtDate(c.plan.start)}</td><td>${c.plan.months} mo</td><td class="n">${fmt(cur?.amount)}</td><td>${c.plan.escalationPct}%/yr</td><td class="n">${fmt(c.plan.deposit)}</td><td class="n ${l.overdue ? 'neg' : ''}">${l.overdue ? fmt(l.overdue) : '—'}</td><td>${fmtDate(addMonths(c.plan.start, +c.plan.months))}</td><td>${pill(c.status)}</td></tr>`;
+    }));
+};
+
+VIEWS.payments = () => {
+  const f = UI.pay, q = f.q.toLowerCase();
+  const list = DB.payments.filter(p => (!f.month || monthKey(p.date) === f.month) && (!f.method || p.method === f.method) && (!q || [p.receiptNo, p.ref, byId('contracts', p.contractId)?.fileNo, member(byId('contracts', p.contractId)?.memberId).name].join(' ').toLowerCase().includes(q))).sort((a, b) => b.date.localeCompare(a.date) || b.receiptNo.localeCompare(a.receiptNo));
+  const byType = t => sum(list.filter(p => p.applyTo === t), p => p.amount);
+  return `<div class="row" style="margin-bottom:12px"><input type="month" data-f="pay.month" value="${esc(f.month)}"><select data-f="pay.method"><option value="">All methods</option>${opt(METHODS, f.method)}</select><input placeholder="Search receipt, ref, file, name" data-f="pay.q" value="${esc(f.q)}" style="width:220px"><button class="btn sm" data-act="payAll">All dates</button><span class="spacer"></span><button class="btn" data-act="exportPayments">⬇ CSV</button><button class="btn pri" data-act="newPayment">＋ Receive payment</button></div>
+  <div class="grid kpis" style="margin-bottom:12px">${kpi('Total received', fmt(sum(list, p => p.amount)), list.length + ' receipts')}${kpi('Installments / rent', fmt(byType('installment')))}${kpi('Fines', fmt(byType('fine')))}${kpi('Fees (transfer etc.)', fmt(byType('fee')))}</div>` +
+    table(['Date', 'Receipt', 'File', 'Member', 'Type', 'Method', 'Reference', '#Amount', ''], list.map(p => { const c = byId('contracts', p.contractId); return `<tr><td>${fmtDate(p.date)}</td><td class="b">${esc(p.receiptNo)}</td><td><a href="#" data-act="contract" data-id="${c?.id}">${esc(c?.fileNo)}</a></td><td>${esc(member(c?.memberId).name)}</td><td>${pill(p.applyTo === 'installment' ? (c?.kind === 'lease' ? 'rent' : 'installment') : p.applyTo)}</td><td>${esc(p.method)}</td><td>${esc(p.ref)}</td><td class="n">${fmt(p.amount)}</td><td><button class="btn sm" data-act="receipt" data-id="${p.id}">🖨</button> <button class="btn sm bad" data-act="delPayment" data-id="${p.id}" title="Reverse">↺</button></td></tr>`; }));
+};
+
+VIEWS.defaulters = () => {
+  const s = DB.settings, list = defaulters();
+  return `<div class="card" style="margin-bottom:12px"><div class="row"><div><b>Late-payment policy:</b> ${s.graceDays} days grace, then ${s.fineMode === 'flat' ? fmt(s.fineFlat) + ' per day late' : s.finePct + '% of the overdue amount per month (or part month)'}, capped at ${s.fineCapPct}% of each installment. Cancellation notice after <b>${s.cancelAfterMissed}</b> missed installments; refund on cancellation = paid amount less ${s.cancelDeductPct}%.</div><span class="spacer"></span><a class="btn sm" href="#settings">Edit policy</a></div></div>
+  <div class="grid kpis" style="margin-bottom:12px">${kpi('Defaulters', list.length)}${kpi('Overdue amount', fmt(sum(list, x => x.l.overdue)), '', 'neg')}${kpi('Fines outstanding', fmt(sum(list, x => x.l.fineBal)))}${kpi('Cancellation eligible', list.filter(x => x.l.missed >= s.cancelAfterMissed).length, '', 'neg')}</div>` +
+    table(['File #', 'Kind', 'Unit', 'Member', 'Phone', '#Overdue', '#Missed', '#Days late', '#Fine due', 'Action', ''], list.map(({ c, l }) => {
+      const m = member(c.memberId);
+      return `<tr><td class="b"><a href="#" data-act="contract" data-id="${c.id}">${esc(c.fileNo)}</a></td><td>${c.kind}</td><td>${esc(unitName(unit(c.unitId)))}</td><td>${esc(m.name)}</td><td>${esc(m.phone)}</td><td class="n neg">${fmt(l.overdue)}</td><td class="n">${l.missed}</td><td class="n">${l.maxLate}</td><td class="n">${fmt(l.fineBal)}</td><td>${l.missed >= s.cancelAfterMissed ? pill('cancel notice') : l.missed >= 2 ? '<span class="pill p-warn">final reminder</span>' : '<span class="pill p-info">reminder</span>'}</td><td><a class="btn sm" target="_blank" rel="noopener" href="${waLink(c)}">WhatsApp</a> <button class="btn sm" data-act="notice" data-id="${c.id}">🖨 Notice</button></td></tr>`;
+    }));
+};
+function waLink(c) {
+  const l = L(c), m = member(c.memberId), s = DB.settings;
+  const msg = `Assalam-o-Alaikum ${m.name}, this is a reminder from ${s.orgName} Accounts. An amount of ${fmt(l.overdue)} is overdue on file ${c.fileNo} (${unitName(unit(c.unitId))})${l.fineBal ? `, plus late surcharge of ${fmt(l.fineBal)}` : ''}. Kindly clear your dues at the earliest to avoid further surcharge${l.missed >= s.cancelAfterMissed - 1 ? ' and cancellation proceedings' : ''}. Please ignore if already paid. Thank you.`;
+  return `https://wa.me/${waPhone(m.phone)}?text=${encodeURIComponent(msg)}`;
+}
+
+VIEWS.dealers = () => {
+  const rows = DB.dealers.map(d => {
+    const cs = DB.contracts.filter(c => c.dealerId === d.id && c.kind === 'sale' && c.status !== 'cancelled');
+    const col = sum(cs, c => L(c).paid), earned = Math.round(col * d.commissionPct / 100), paid = sum(DB.payouts.filter(p => p.dealerId === d.id), p => p.amount);
+    return { d, cs, col, earned, paid, sales: sum(cs, c => c.price) };
+  });
+  return `<div class="row" style="margin-bottom:12px"><span class="muted">Commission is earned on <b>cleared collections</b>, not on bookings — this discourages file-flipping.</span><span class="spacer"></span><button class="btn" data-act="newPayout">Record payout</button><button class="btn pri" data-act="newDealer">＋ Add dealer</button></div>` +
+    table(['Dealer', 'Phone', '#Commission', '#Files', '#Sales value', '#Collected', '#Earned', '#Paid', '#Payable', ''], rows.map(r => `<tr><td class="b">${esc(r.d.name)}</td><td>${esc(r.d.phone)}</td><td class="n">${r.d.commissionPct}%</td><td class="n">${r.cs.length}</td><td class="n">${fmt(r.sales)}</td><td class="n">${fmt(r.col)}</td><td class="n">${fmt(r.earned)}</td><td class="n">${fmt(r.paid)}</td><td class="n b ${r.earned - r.paid < 0 ? 'neg' : ''}">${fmt(r.earned - r.paid)}</td><td><button class="btn sm" data-act="editDealer" data-id="${r.d.id}">Edit</button></td></tr>`),
+      `<tr><td colspan="3">Total</td><td class="n">${sum(rows, r => r.cs.length)}</td><td class="n">${fmt(sum(rows, r => r.sales))}</td><td class="n">${fmt(sum(rows, r => r.col))}</td><td class="n">${fmt(sum(rows, r => r.earned))}</td><td class="n">${fmt(sum(rows, r => r.paid))}</td><td class="n">${fmt(sum(rows, r => r.earned - r.paid))}</td><td></td></tr>`) +
+    `<h3 style="margin-top:18px">Payout history</h3>` + table(['Date', 'Dealer', 'Note', '#Amount'], [...DB.payouts].sort((a, b) => b.date.localeCompare(a.date)).map(p => `<tr><td>${fmtDate(p.date)}</td><td>${esc(dealer(p.dealerId)?.name)}</td><td>${esc(p.note)}</td><td class="n">${fmt(p.amount)}</td></tr>`));
+};
+
+VIEWS.leads = () => `<div class="row" style="margin-bottom:12px"><span class="muted">Track enquiries from walk-ins, social media and dealers through to booking.</span><span class="spacer"></span><button class="btn pri" data-act="newLead">＋ Add lead</button></div>
+  <div class="grid kpis" style="margin-bottom:12px">${LEAD_STAGES.map(s => kpi(s[0].toUpperCase() + s.slice(1), DB.leads.filter(l => l.stage === s).length)).join('')}</div>` +
+  table(['Name', 'Phone', 'Interest', 'Source', 'Dealer', 'Follow-up', 'Stage', ''], [...DB.leads].sort((a, b) => (a.followUp || '').localeCompare(b.followUp || '')).map(l => `<tr><td class="b">${esc(l.name)}</td><td>${esc(l.phone)}</td><td>${esc(l.interest)}</td><td>${esc(l.source)}</td><td>${esc(dealer(l.dealerId)?.name || '')}</td><td class="${l.followUp && l.followUp < today() && !['booked', 'lost'].includes(l.stage) ? 'neg' : ''}">${fmtDate(l.followUp)}</td><td><select data-act="leadStage" data-id="${l.id}">${opt(LEAD_STAGES, l.stage)}</select></td><td><button class="btn sm" data-act="editLead" data-id="${l.id}">Edit</button> <button class="btn sm" data-act="convertLead" data-id="${l.id}">Register →</button></td></tr>`));
+
+const DOS = {
+  "Do": ['Sell files only against plots in the approved layout plan — reconcile monthly.', 'Bank every receipt; issue a numbered receipt for every rupee.', 'Complete KYC/CDD (CNIC, source of funds) before accepting payments; extra checks for cash and third-party payments.', 'Keep buyer money for development in a separate escrow/development account.', 'Issue NDC (no-demand certificate) before any transfer.', 'Publish the fine and cancellation policy in the booking form and get it signed.', 'Collect & deposit withholding taxes on time and keep challans with the file.', 'Separate duties: booking, cash receipt and allotment by different people.', 'Review aging and defaulters weekly; call before the grace period ends.', 'Keep a 3–6 month cash buffer against development commitments.'],
+  "Don't": ['Don\'t sell open files without plot numbers or beyond approved inventory.', 'Don\'t accept large cash payments at counters — push bank channels.', 'Don\'t allow transfers on files with dues or fines outstanding.', 'Don\'t waive fines without written reason and approval (logged in the audit trail).', 'Don\'t pay dealer commission on bookings — only on cleared collections.', 'Don\'t launch new phases/blocks before LDA/regulator approval.', 'Don\'t mix project funds across projects or with group companies.', 'Don\'t change prices informally — publish price lists by tranche.', 'Don\'t issue allotment letters without serial numbers and verification QR/code.', 'Don\'t delay refunds on cancellation beyond the published timeline.']
+};
+VIEWS.compliance = () => {
+  const f = UI.comp;
+  const list = DB.compliance.filter(c => (!f.cat || c.cat === f.cat) && (!f.status || c.status === f.status)).sort((a, b) => a.due.localeCompare(b.due));
+  return `<div class="row" style="margin-bottom:12px"><select data-f="comp.cat"><option value="">All categories</option>${opt(COMP_CATS, f.cat)}</select><select data-f="comp.status"><option value="">All</option>${opt(['open', 'done'], f.status)}</select><span class="spacer"></span><button class="btn pri" data-act="newComp">＋ Add item</button></div>` +
+    table(['Due', 'Item', 'Category', 'Owner', 'Repeats', 'Status', ''], list.map(c => { const d = diffDays(c.due, today()); return `<tr><td class="${c.status === 'open' && d < 0 ? 'neg b' : ''}">${fmtDate(c.due)}<div class="small muted">${c.status === 'open' ? (d < 0 ? Math.abs(d) + ' days overdue' : 'in ' + d + ' days') : ''}</div></td><td style="white-space:normal;min-width:260px">${esc(c.title)}${c.notes ? `<div class="small muted">${esc(c.notes)}</div>` : ''}</td><td>${esc(c.cat)}</td><td>${esc(c.owner)}</td><td>${esc(c.recurrence)}</td><td>${pill(c.status === 'open' && d < 0 ? 'overdue' : c.status)}</td><td>${c.status === 'open' ? `<button class="btn sm" data-act="compDone" data-id="${c.id}">✓ Done</button>` : ''} <button class="btn sm" data-act="editComp" data-id="${c.id}">Edit</button></td></tr>`; })) +
+    `<h3 style="margin-top:20px">Dos &amp; don'ts</h3><div class="dos">${Object.entries(DOS).map(([k, v]) => `<div class="card"><h3>${k === 'Do' ? '✅ Do' : '⛔ Don\'t'}</h3><ul>${v.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>`;
+};
+
+VIEWS.reports = () => {
+  const blocks = [...new Set(DB.units.map(u => u.block))];
+  const ag = aging();
+  const salesByMonth = (() => { const keys = collectionsByMonth().map(x => x.k); return keys.map(k => ({ l: monthLabel(k), v: sum(DB.contracts.filter(c => c.kind === 'sale' && monthKey(c.date) === k && c.status !== 'cancelled'), c => c.price) })); })();
+  const forecast = (() => { const out = []; for (let i = 0; i < 12; i++) { const k = monthKey(addMonths(today().slice(0, 8) + '01', i)); out.push({ l: monthLabel(k), v: dueInMonth(k), cls: 'alt' }); } return out; })();
+  return `<div class="grid two">
+    <div class="card"><h3>Collections — last 12 months</h3>${barChart(collectionsByMonth())}</div>
+    <div class="card"><h3>Scheduled inflows — next 12 months</h3>${barChart(forecast)}<div class="small muted">Contracted installments, balloons and rent. Plan development spend against ~80% of this to allow for defaults.</div></div>
+    <div class="card"><h3>New sales booked by month</h3>${barChart(salesByMonth)}</div>
+    <div class="card"><h3>Overdue aging</h3>${table(['Bucket', '#Amount', '#Share'], Object.entries(ag).map(([k, v]) => `<tr><td>${k}</td><td class="n">${fmt(v)}</td><td class="n">${sum(Object.values(ag)) ? Math.round(v / sum(Object.values(ag)) * 100) : 0}%</td></tr>`), `<tr><td>Total</td><td class="n">${fmt(sum(Object.values(ag)))}</td><td></td></tr>`)}</div>
+  </div>
+  <h3 style="margin-top:18px">Inventory by block</h3>` + table(['Block', '#Units', '#Available', '#Booked', '#Sold', '#Leased', '#Hold', '#Unsold stock value', '#Sold value'], blocks.map(b => { const us = DB.units.filter(u => u.block === b), c = s => us.filter(u => u.status === s).length; return `<tr><td class="b">${esc(b)}</td><td class="n">${us.length}</td><td class="n">${c('available')}</td><td class="n">${c('booked')}</td><td class="n">${c('sold')}</td><td class="n">${c('leased')}</td><td class="n">${c('hold')}</td><td class="n">${fmt(sum(us.filter(u => u.status === 'available' || u.status === 'hold'), unitPrice))}</td><td class="n">${fmt(sum(DB.contracts.filter(k => k.kind === 'sale' && k.status !== 'cancelled' && us.some(u => u.id === k.unitId)), k => k.price))}</td></tr>`; })) +
+    `<div class="row" style="margin-top:16px"><button class="btn" data-act="exportContracts">⬇ Files CSV</button><button class="btn" data-act="exportPayments">⬇ Payments CSV</button><button class="btn" data-act="exportDefaulters">⬇ Defaulters CSV</button><button class="btn" data-act="exportMembers">⬇ Members CSV</button><button class="btn" data-act="exportUnits">⬇ Inventory CSV</button><button class="btn" data-act="printAging">🖨 Print defaulters list</button></div>`;
+};
+
+VIEWS.audit = () => table(['When', 'Action'], DB.audit.slice(0, 500).map(a => `<tr><td>${new Date(a.ts).toLocaleString('en-GB')}</td><td style="white-space:normal">${esc(a.action)}</td></tr>`));
+
+VIEWS.settings = () => {
+  const s = DB.settings;
+  const f = (k, label, type = 'number', extra = '') => `<label class="f">${label}<input name="${k}" type="${type}" value="${esc(s[k])}" ${extra}></label>`;
+  return {
+    html: `<form id="setForm" class="grid" style="gap:14px">
+    <div class="card"><h3>Organisation</h3><div class="form">${f('orgName', 'Name', 'text')}${f('orgSub', 'Subtitle', 'text')}${f('address', 'Address (on receipts)', 'text')}${f('phone', 'Phone', 'text')}</div></div>
+    <div class="card"><h3>Late payment & cancellation</h3><div class="form">${f('graceDays', 'Grace period (days)')}<label class="f">Fine method<select name="fineMode">${opt([['percent', '% of overdue per month'], ['flat', 'Flat amount per day']], s.fineMode, x => x[1], x => x[0])}</select></label>${f('finePct', 'Fine % per month', 'number', 'step="0.1"')}${f('fineFlat', 'Fine per day (Rs)')}${f('fineCapPct', 'Fine cap (% of installment, 0 = none)')}${f('cancelAfterMissed', 'Cancellation after missed installments')}${f('cancelDeductPct', 'Deduction on cancellation refund %')}</div></div>
+    <div class="card"><h3>Pricing, premiums & fees</h3><div class="form">${f('cornerPct', 'Corner premium %')}${f('parkPct', 'Park facing premium %')}${f('boulevardPct', 'Main boulevard premium %')}${f('cashDiscountPct', 'Cash payment discount %')}${f('transferFeePerMarla', 'Transfer fee per marla (Rs)')}${f('possessionPerMarla', 'Possession charges per marla (Rs)')}<label class="chk"><input type="checkbox" name="ndcRequired" ${s.ndcRequired ? 'checked' : ''}> Block transfers with dues (NDC rule)</label></div></div>
+    <div class="card"><h3>Default installment plan</h3><div class="form">${f('defaultDownPct', 'Down payment %')}${f('defaultMonths', 'Tenure months')}<label class="f">Frequency<select name="defaultFreq">${opt([[1, 'Monthly'], [3, 'Quarterly'], [6, 'Half-yearly']], s.defaultFreq, x => x[1], x => x[0])}</select></label>${f('allocPct', 'Allocation balloon %')}${f('allocMonth', '…at month')}${f('possPct', 'Possession balloon %')}${f('possMonth', '…at month')}</div></div>
+    <div class="row"><button class="btn pri" type="submit">Save settings</button></div>
+    </form>
+    <div class="card" style="margin-top:14px"><h3>Data &amp; backup</h3><p class="muted small">All data is stored in this browser only. Export a backup regularly and keep it safe; import it on another computer to continue there.</p>
+    <div class="row"><button class="btn" data-act="exportJSON">⬇ Export backup (.json)</button><label class="btn">⬆ Import backup<input type="file" accept=".json" id="importFile" hidden></label><button class="btn" data-act="resetDemo">Reload demo data</button><button class="btn bad" data-act="wipe">Start empty (delete all)</button></div></div>`,
+    after() {
+      $('#setForm').addEventListener('submit', e => { e.preventDefault(); const d = formData(e.target); for (const k in d) s[k] = typeof defaultSettings()[k] === 'number' ? num(d[k]) : d[k]; invalidate(); commit('Settings updated'); toast('Settings saved'); });
+      $('#importFile').addEventListener('change', e => { const file = e.target.files[0]; if (!file) return; const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(r.result); if (!d.units || !d.contracts) throw 0; DB = Object.assign(emptyDB(), d); DB.settings = Object.assign(defaultSettings(), d.settings); commit('Backup imported: ' + file.name); toast('Backup imported'); } catch (err) { toast('That file is not a valid backup.'); } }; r.readAsText(file); });
+    }
+  };
+};
+
+/* ===================== Modals: units ===================== */
+function unitModal(id) {
+  const u = byId('units', id), c = contractOfUnit(id);
+  const body = `<div class="grid two"><div><dl class="dl"><dt>Unit</dt><dd>${esc(unitName(u))}</dd><dt>Type</dt><dd>${esc(u.type)}</dd><dt>Size</dt><dd>${esc(sizeLabel(u.size))}</dd><dt>Rate / marla</dt><dd>${fmt(u.rate)}</dd><dt>Features</dt><dd>${esc(features(u).join(', ') || '—')}</dd><dt>Base price</dt><dd>${fmt(unitBase(u))}</dd><dt>Premium</dt><dd>${premiumPct(u)}%</dd><dt>List price</dt><dd class="b">${fmt(unitPrice(u))}</dd><dt>Status</dt><dd>${pill(u.status)}</dd>${u.notes ? `<dt>Notes</dt><dd>${esc(u.notes)}</dd>` : ''}</dl></div>
+  <div>${c ? (() => { const l = L(c); return `<h3>${c.kind === 'lease' ? 'Lease' : 'File'} ${esc(c.fileNo)}</h3><dl class="dl"><dt>${c.kind === 'lease' ? 'Tenant' : 'Member'}</dt><dd>${esc(member(c.memberId).name)}</dd><dt>Paid</dt><dd>${fmt(l.paid)} of ${fmt(l.total)}</dd><dt>Overdue</dt><dd class="${l.overdue ? 'neg' : ''}">${fmt(l.overdue)}</dd></dl><button class="btn" style="margin-top:10px" data-act="contract" data-id="${c.id}">Open file →</button>`; })() : '<p class="muted">No active file on this unit.</p>'}</div></div>`;
+  const foot = `${u.status === 'available' ? `<button class="btn pri" data-act="bookUnit" data-id="${u.id}">Book this unit</button><button class="btn" data-act="leaseUnit" data-id="${u.id}">Lease out</button><button class="btn" data-act="holdUnit" data-id="${u.id}">Put on hold</button>` : ''}${u.status === 'hold' ? `<button class="btn" data-act="holdUnit" data-id="${u.id}">Release hold</button>` : ''}<button class="btn" data-act="editUnit" data-id="${u.id}">Edit</button>${!c ? `<button class="btn bad" data-act="delUnit" data-id="${u.id}">Delete</button>` : ''}`;
+  openModal(`Unit ${unitName(u)}`, body, foot);
+}
+function unitForm(u = {}, bulk) {
+  return `<form class="form" id="uForm">
+  <label class="f">Block<input name="block" required value="${esc(u.block || '')}"></label>
+  ${bulk ? `<label class="f">From number<input name="from" type="number" value="1" required></label><label class="f">To number<input name="to" type="number" value="10" required></label>` : `<label class="f">Number<input name="number" required value="${esc(u.number || '')}"></label>`}
+  <label class="f">Type<select name="type">${opt(TYPES, u.type)}</select></label>
+  <label class="f">Size (marla)<input name="size" type="number" step="0.5" value="${u.size || 5}"></label>
+  <label class="f">Rate per marla (Rs)<input name="rate" type="number" value="${u.rate || 500000}"></label>
+  ${bulk ? '' : `<label class="chk"><input type="checkbox" name="corner" ${u.corner ? 'checked' : ''}> Corner</label><label class="chk"><input type="checkbox" name="park" ${u.park ? 'checked' : ''}> Park facing</label><label class="chk"><input type="checkbox" name="boulevard" ${u.boulevard ? 'checked' : ''}> Main boulevard</label><label class="f full">Notes<input name="notes" value="${esc(u.notes || '')}"></label>`}
+  </form>`;
+}
+
+/* ===================== Modals: members ===================== */
+function memberForm(m = {}) {
+  return `<form class="form" id="mForm">
+  <label class="f">Full name<input name="name" required value="${esc(m.name || '')}"></label>
+  <label class="f">CNIC / NICOP<input name="cnic" placeholder="35202-1234567-1" pattern="^$|^[0-9]{5}-[0-9]{7}-[0-9]$" value="${esc(m.cnic || '')}"></label>
+  <label class="f">Mobile<input name="phone" required value="${esc(m.phone || '')}"></label>
+  <label class="f">Email<input name="email" type="email" value="${esc(m.email || '')}"></label>
+  <label class="f">City / country<input name="city" value="${esc(m.city || '')}"></label>
+  <label class="f">KYC status<select name="kyc">${opt(['pending', 'verified'], m.kyc || 'pending')}</select></label>
+  <label class="f">Nominee (name & relation)<input name="nominee" value="${esc(m.nominee || '')}"></label>
+  <label class="chk"><input type="checkbox" name="overseas" ${m.overseas ? 'checked' : ''}> Overseas Pakistani</label>
+  <label class="f full">Address<input name="address" value="${esc(m.address || '')}"></label>
+  <label class="f full">Notes<input name="notes" value="${esc(m.notes || '')}"></label></form>`;
+}
+function editMember(id, prefill, then) {
+  const m = id ? byId('members', id) : (prefill || {});
+  openModal(id ? 'Edit member' : 'Register member', memberForm(m), `<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveMember" data-id="${id || ''}">Save</button>`);
+  $('#modalRoot')._then = then;
+}
+function memberModal(id) {
+  const m = byId('members', id);
+  const cs = DB.contracts.filter(c => c.memberId === id);
+  const body = `<div class="grid two"><dl class="dl"><dt>Reg #</dt><dd>${esc(m.regNo)}</dd><dt>Name</dt><dd>${esc(m.name)}</dd><dt>CNIC</dt><dd>${esc(m.cnic || '—')}</dd><dt>Phone</dt><dd>${esc(m.phone)}</dd><dt>Email</dt><dd>${esc(m.email || '—')}</dd><dt>City</dt><dd>${esc(m.city || '—')}${m.overseas ? ' · overseas' : ''}</dd><dt>Nominee</dt><dd>${esc(m.nominee || '—')}</dd><dt>KYC</dt><dd>${pill(m.kyc)}</dd><dt>Registered</dt><dd>${fmtDate(m.joined)}</dd></dl>
+  <div>${m.kyc !== 'verified' ? '<div class="alert warn">KYC pending — collect CNIC copy, photo and source-of-funds declaration.</div>' : ''}${m.notes ? `<p>${esc(m.notes)}</p>` : ''}</div></div>
+  <h3 style="margin-top:14px">Files</h3>${table(['File #', 'Unit', 'Booked', '#Price', '#Paid', '#Balance', '#Overdue', '#Fines', 'Next due', 'Status'], cs.map(c => contractRow(c, true)))}`;
+  openModal(m.name, body, `${m.phone ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${waPhone(m.phone)}">WhatsApp</a>` : ''}<button class="btn" data-act="editMember" data-id="${id}">Edit</button>${!cs.length ? `<button class="btn bad" data-act="delMember" data-id="${id}">Delete</button>` : ''}<button class="btn pri" data-act="bookForMember" data-id="${id}">New booking</button>`);
+}
+
+/* ===================== Modals: booking & lease ===================== */
+function bookingModal({ unitId, memberId, prefill } = {}) {
+  if (!DB.members.length) { toast('Register a member first'); return editMember(null); }
+  openModal('New booking', `<div class="grid two"><div>${planForm({ withUnit: true, unitId, memberId, forBooking: true })}</div><div id="bkOut"></div></div>`, `<button class="btn" data-act="newMemberInline">＋ Register new member</button><span class="spacer"></span><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveBooking">Confirm booking</button>`, root => {
+    if (prefill) { const f = $('#planForm', root); for (const k in prefill) if (f[k] && k !== 'unitId') { if (f[k].type === 'checkbox') f[k].checked = prefill[k]; else f[k].value = prefill[k]; } }
+    bindPlanForm(root, '#bkOut', false);
+  });
+}
+function saveBooking() {
+  const root = $('#modalRoot .modal'), form = $('#planForm', root), p = readPlan(form);
+  if (!p.d.memberId) return toast('Select a member');
+  if (!p.u) return toast('Select a unit');
+  if (p.u.status !== 'available') return toast('That unit is not available');
+  if (p.plan.downPct + p.plan.allocPct + p.plan.possPct > 100) return toast('Down payment + balloons exceed 100%');
+  const m = member(p.d.memberId);
+  const c = { id: uid(), kind: 'sale', fileNo: 'PVC-' + (++DB.settings.fileSeq), unitId: p.u.id, memberId: p.d.memberId, dealerId: p.d.dealerId || null, date: p.start, listPrice: p.list, discountPct: num(p.d.discountPct), price: p.total, plan: p.plan, schedule: p.schedule, status: 'active', waivers: [], transfers: [], notes: p.d.notes || '' };
+  DB.contracts.push(c); p.u.status = 'booked';
+  closeModal(); commit(`Booking ${c.fileNo}: ${unitName(p.u)} to ${m.name} for ${fmt(c.price)}`);
+  toast(`File ${c.fileNo} created`); contractModal(c.id);
+  if (m.kyc !== 'verified') toast('Reminder: KYC pending for this member');
+}
+function leaseModal(unitId) {
+  const units = DB.units.filter(u => u.status === 'available' || u.id === unitId);
+  openModal('New lease', `<form class="form" id="lForm">
+    <label class="f full">Unit<select name="unitId" required><option value="">— select —</option>${opt(units, unitId, u => `${unitName(u)} · ${u.type} · ${sizeLabel(u.size)}`, u => u.id)}</select></label>
+    <label class="f full">Tenant (registered member)<select name="memberId" required><option value="">— select —</option>${opt([...DB.members].sort((a, b) => a.name.localeCompare(b.name)), '', m => `${m.name} · ${m.regNo}`, m => m.id)}</select></label>
+    <label class="f">Start date<input name="start" type="date" value="${today()}"></label><label class="f">Term (months)<input name="months" type="number" value="36"></label>
+    <label class="f">Monthly rent (Rs)<input name="rent" type="number" value="150000"></label><label class="f">Annual escalation %<input name="escalationPct" type="number" value="10"></label>
+    <label class="f">Security deposit (Rs)<input name="deposit" type="number" value="450000"></label></form>`,
+    `<button class="btn" data-act="newMemberInline">＋ Register tenant</button><span class="spacer"></span><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveLease">Create lease</button>`);
+}
+
+/* ===================== Contract detail ===================== */
+function contractModal(id, tab = 'schedule') {
+  const c = byId('contracts', id), l = ledger(c), u = unit(c.unitId), m = member(c.memberId), s = DB.settings;
+  const pays = DB.payments.filter(p => p.contractId === id).sort((a, b) => a.date.localeCompare(b.date));
+  const isLease = c.kind === 'lease';
+  const warn = [];
+  if (c.status === 'active' && l.missed >= s.cancelAfterMissed) warn.push(`<div class="alert bad">${l.missed} installments missed — eligible for cancellation notice under policy.</div>`);
+  else if (l.overdue > 0) warn.push(`<div class="alert warn">${fmt(l.overdue)} overdue · ${l.maxLate} days late.</div>`);
+  if (m.kyc !== 'verified') warn.push('<div class="alert warn">Member KYC pending.</div>');
+  if (c.status === 'cancelled') warn.push(`<div class="alert bad">Cancelled on ${fmtDate(c.cancel?.date)} — refund ${fmt(c.cancel?.refund)}. ${esc(c.cancel?.reason || '')}</div>`);
+  const tabs = ['schedule', 'payments', 'history'];
+  const schedule = table(['#', 'Payment', 'Due', '#Amount', '#Paid', 'Paid on', '#Days late', '#Fine', 'Status'], l.items.map(i => `<tr><td>${i.no}</td><td>${esc(i.label)}</td><td>${fmtDate(i.due)}</td><td class="n">${fmt(i.amount)}</td><td class="n">${fmt(i.paid)}</td><td>${i.paidOn ? fmtDate(i.paidOn) : ''}</td><td class="n">${i.lateDays || ''}</td><td class="n">${i.fine ? fmt(i.fine) : ''}</td><td>${pill(i.state)}</td></tr>`), `<tr><td colspan="3">Total</td><td class="n">${fmt(l.total)}</td><td class="n">${fmt(l.paid)}</td><td colspan="2"></td><td class="n">${fmt(l.fines)}</td><td></td></tr>`);
+  const payments = table(['Date', 'Receipt', 'Type', 'Method', 'Ref', '#Amount', ''], pays.map(p => `<tr><td>${fmtDate(p.date)}</td><td>${esc(p.receiptNo)}</td><td>${esc(p.applyTo)}</td><td>${esc(p.method)}</td><td>${esc(p.ref)}</td><td class="n">${fmt(p.amount)}</td><td><button class="btn sm" data-act="receipt" data-id="${p.id}">🖨</button></td></tr>`)) +
+    ((c.waivers || []).length ? `<h3 style="margin-top:12px">Fine waivers</h3>` + table(['Date', 'Reason', 'Approved by', '#Amount'], c.waivers.map(w => `<tr><td>${fmtDate(w.date)}</td><td>${esc(w.reason)}</td><td>${esc(w.by)}</td><td class="n">${fmt(w.amount)}</td></tr>`)) : '');
+  const history = table(['Date', 'Event'], [[c.date, `${isLease ? 'Lease' : 'Booking'} created${c.dealerId ? ' via ' + esc(dealer(c.dealerId)?.name || '') : ''} — ${isLease ? 'rent ' + fmt(c.plan.rent) : 'price ' + fmt(c.price) + (c.discountPct ? ` (${c.discountPct}% discount)` : '')}`], ...(c.transfers || []).map(t => [t.date, `Transferred from ${esc(member(t.from).name)} to ${esc(member(t.to).name)} — fee ${fmt(t.fee)}`]), ...(c.cancel ? [[c.cancel.date, 'Cancelled — ' + esc(c.cancel.reason)]] : [])].map(r => `<tr><td>${fmtDate(r[0])}</td><td style="white-space:normal">${r[1]}</td></tr>`));
+  const body = `<div class="row" style="align-items:flex-start;gap:20px"><dl class="dl" style="flex:1;min-width:240px"><dt>${isLease ? 'Tenant' : 'Member'}</dt><dd><a href="#" data-act="member" data-id="${m.id}">${esc(m.name)}</a> · ${esc(m.phone)}</dd><dt>Unit</dt><dd>${esc(unitName(u))} · ${esc(u.type)} · ${esc(sizeLabel(u.size))}</dd><dt>Date</dt><dd>${fmtDate(c.date)}</dd>${!isLease ? `<dt>Plan</dt><dd>${c.plan.downPct}% down · ${c.plan.months || 0} months ${c.plan.freq === 3 ? 'quarterly' : c.plan.freq === 6 ? 'half-yearly' : 'monthly'}${c.plan.allocPct ? ` · ${c.plan.allocPct}% allocation` : ''}${c.plan.possPct ? ` · ${c.plan.possPct}% possession` : ''}</dd>` : `<dt>Terms</dt><dd>${c.plan.months} months · ${c.plan.escalationPct}% yearly escalation · deposit ${fmt(c.plan.deposit)}</dd>`}<dt>Status</dt><dd>${pill(c.status)}</dd></dl></div>
+  <div class="sum-grid"><div><span>${isLease ? 'Contract value' : 'Net price'}</span><b>${fmt(l.total)}</b></div><div><span>Paid</span><b class="pos">${fmt(l.paid)}</b></div><div><span>Balance</span><b>${fmt(l.balance)}</b></div><div><span>Overdue</span><b class="${l.overdue ? 'neg' : ''}">${fmt(l.overdue)}</b></div><div><span>Fines (accrued / paid / waived)</span><b>${fmt(l.fines)} / ${fmt(l.finePaid)} / ${fmt(l.waived)}</b></div><div><span>Fine balance</span><b class="${l.fineBal ? 'neg' : ''}">${fmt(l.fineBal)}</b></div><div><span>Next due</span><b>${l.next ? fmtDate(l.next.due) + ' · ' + fmt(l.next.amount - l.next.paid) : '—'}</b></div>${l.credit ? `<div><span>Advance credit</span><b>${fmt(l.credit)}</b></div>` : ''}</div>
+  ${warn.join('')}
+  <div class="tabs">${tabs.map(t => `<button class="${t === tab ? 'on' : ''}" data-act="cTab" data-id="${id}" data-v="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div>
+  ${tab === 'schedule' ? schedule : tab === 'payments' ? payments : history}`;
+  const act = c.status === 'active';
+  const foot = `<button class="btn" data-act="statement" data-id="${id}">🖨 Statement</button>${act && l.overdue ? `<a class="btn" target="_blank" rel="noopener" href="${waLink(c)}">WhatsApp reminder</a><button class="btn" data-act="notice" data-id="${id}">🖨 Notice</button>` : ''}${act && l.fineBal ? `<button class="btn" data-act="waive" data-id="${id}">Waive fine</button>` : ''}${act && !isLease ? `<button class="btn" data-act="transfer" data-id="${id}">Transfer</button>` : ''}${!isLease && l.balance <= 0 ? `<button class="btn" data-act="ndc" data-id="${id}">🖨 NDC / allotment</button>` : ''}${act ? `<button class="btn bad" data-act="cancelC" data-id="${id}">${isLease ? 'Terminate' : 'Cancel file'}</button><button class="btn pri" data-act="payFor" data-id="${id}">Receive payment</button>` : ''}`;
+  openModal(`${isLease ? 'Lease' : 'File'} ${c.fileNo}`, body, foot);
+}
+
+/* ===================== Payment ===================== */
+function paymentModal(contractId) {
+  const cs = activeContracts().sort((a, b) => a.fileNo.localeCompare(b.fileNo));
+  if (!cs.length) return toast('No active files');
+  openModal('Receive payment', `<form class="form" id="pForm">
+    <label class="f full">File / lease<select name="contractId" required>${opt(cs, contractId || cs[0].id, c => `${c.fileNo} · ${member(c.memberId).name} · ${unitName(unit(c.unitId))}`, c => c.id)}</select></label>
+    <div class="full" id="pInfo"></div>
+    <label class="f">Apply to<select name="applyTo">${opt([['installment', 'Installment / rent'], ['fine', 'Late fine'], ['fee', 'Fee (transfer, possession, other)']], 'installment', x => x[1], x => x[0])}</select></label>
+    <label class="f">Amount (Rs)<input name="amount" type="number" min="1" required></label>
+    <label class="f">Date received<input name="date" type="date" value="${today()}" max="${today()}"></label>
+    <label class="f">Method<select name="method">${opt(METHODS, 'Bank deposit')}</select></label>
+    <label class="f">Bank / transaction ref<input name="ref"></label>
+    <label class="f full">Note<input name="note"></label></form>`,
+    `<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="savePayment">Save & print receipt</button>`, root => {
+      const f = $('#pForm', root);
+      const upd = () => { const c = byId('contracts', f.contractId.value), l = ledger(c); const suggested = f.applyTo.value === 'fine' ? l.fineBal : f.applyTo.value === 'installment' ? (l.overdue || (l.next ? l.next.amount - l.next.paid : 0)) : 0; f.amount.value = suggested || ''; $('#pInfo', root).innerHTML = `<div class="sum-grid"><div><span>Overdue</span><b class="${l.overdue ? 'neg' : ''}">${fmt(l.overdue)}</b></div><div><span>Fine balance</span><b>${fmt(l.fineBal)}</b></div><div><span>Next due</span><b>${l.next ? fmtDate(l.next.due) + ' · ' + fmt(l.next.amount - l.next.paid) : '—'}</b></div><div><span>Balance</span><b>${fmt(l.balance)}</b></div></div>${member(c.memberId).kyc !== 'verified' ? '<div class="alert warn">KYC pending for this member — verify identity and source of funds.</div>' : ''}`; };
+      f.contractId.addEventListener('change', upd); f.applyTo.addEventListener('change', upd); upd();
+      f.method.addEventListener('change', () => { if (f.method.value.startsWith('Cash') && num(f.amount.value) >= 2000000) toast('Large cash receipt — AML checks apply'); });
+    });
+}
+function receiptHTML(p) {
+  const c = byId('contracts', p.contractId), m = member(c.memberId), u = unit(c.unitId), l = ledger(c);
+  return docHeader('PAYMENT RECEIPT', `No. ${esc(p.receiptNo)}`) + `<table><tbody>
+  <tr><th>Received from</th><td>${esc(m.name)} (${esc(m.regNo)}) ${esc(m.cnic)}</td></tr><tr><th>File / unit</th><td>${esc(c.fileNo)} · ${esc(unitName(u))} · ${esc(u.type)} · ${esc(sizeLabel(u.size))}</td></tr>
+  <tr><th>Date</th><td>${fmtDate(p.date)}</td></tr><tr><th>Towards</th><td>${esc(p.applyTo === 'installment' ? (c.kind === 'lease' ? 'Rent' : 'Installment(s)') : p.applyTo === 'fine' ? 'Late payment surcharge' : 'Fee')} ${esc(p.note)}</td></tr>
+  <tr><th>Method / ref</th><td>${esc(p.method)} ${esc(p.ref)}</td></tr><tr><th>Amount</th><td><b style="font-size:16px">${fmt(p.amount)}</b></td></tr>
+  <tr><th>Balance after payment</th><td>${fmt(l.balance)} · overdue ${fmt(l.overdue)} · fines ${fmt(l.fineBal)}</td></tr></tbody></table>
+  <div class="sig"><div>Customer</div><div>Cashier</div><div>Accounts officer</div></div><p style="font-size:10px;margin-top:20px">Computer generated receipt. Payment subject to realisation of instrument.</p>`;
+}
+
+/* ===================== Print documents ===================== */
+function statementHTML(c) {
+  const l = ledger(c), m = member(c.memberId), u = unit(c.unitId);
+  return docHeader('STATEMENT OF ACCOUNT', esc(c.fileNo)) + `<p><b>${esc(m.name)}</b> (${esc(m.regNo)}) · ${esc(m.cnic)} · ${esc(m.phone)}<br>Unit ${esc(unitName(u))} · ${esc(u.type)} · ${esc(sizeLabel(u.size))}</p>
+  <p>Total ${fmt(l.total)} · Paid ${fmt(l.paid)} · Balance ${fmt(l.balance)} · Overdue ${fmt(l.overdue)} · Fine balance ${fmt(l.fineBal)}</p>
+  <table><thead><tr><th>#</th><th>Payment</th><th>Due</th><th>Amount</th><th>Paid</th><th>Paid on</th><th>Fine</th><th>Status</th></tr></thead><tbody>${l.items.map(i => `<tr><td>${i.no}</td><td>${esc(i.label)}</td><td>${fmtDate(i.due)}</td><td>${fmt(i.amount)}</td><td>${fmt(i.paid)}</td><td>${i.paidOn ? fmtDate(i.paidOn) : ''}</td><td>${i.fine ? fmt(i.fine) : ''}</td><td>${i.state}</td></tr>`).join('')}</tbody></table>`;
+}
+function noticeHTML(c) {
+  const l = ledger(c), m = member(c.memberId), u = unit(c.unitId), s = DB.settings;
+  const final = l.missed >= s.cancelAfterMissed;
+  return docHeader(final ? 'FINAL NOTICE BEFORE CANCELLATION' : 'PAYMENT REMINDER', esc(c.fileNo)) + `<p>To,<br><b>${esc(m.name)}</b><br>${esc(m.address || m.city || '')}<br>${esc(m.phone)}</p>
+  <p>Subject: Outstanding dues against ${c.kind === 'lease' ? 'lease' : 'file'} ${esc(c.fileNo)} — Unit ${esc(unitName(u))}</p>
+  <p>Dear ${esc(m.name)},</p><p>Our records show that the following amount is outstanding as of ${fmtDate(today())}:</p>
+  <table><tbody><tr><th>Overdue installments</th><td>${fmt(l.overdue)} (${l.missed} installment(s), up to ${l.maxLate} days late)</td></tr><tr><th>Late payment surcharge</th><td>${fmt(l.fineBal)}</td></tr><tr><th>Total payable now</th><td><b>${fmt(l.overdue + l.fineBal)}</b></td></tr></tbody></table>
+  <p>${final ? `As per the terms of your booking, failure to pay within <b>15 days</b> of this notice will result in cancellation of the file. On cancellation, the amount paid will be refunded after a deduction of ${s.cancelDeductPct}% as per policy.` : `Kindly clear the dues within 7 days. Late payment surcharge continues to accrue as per policy (${s.fineMode === 'flat' ? fmt(s.fineFlat) + ' per day' : s.finePct + '% per month'}).`} If you have already paid, please share the receipt with our accounts office.</p>
+  <div class="sig"><div></div><div>Manager Recovery / Accounts</div></div>`;
+}
+
+/* ===================== Actions ===================== */
+const ACTIONS = {
+  menu: () => $('#side').classList.toggle('open'),
+  close: closeModal,
+  closeBg: (el, e) => { if (e.target === el) closeModal(); },
+  invMode: el => { UI.inv.mode = el.dataset.v; render(); },
+  unit: el => unitModal(el.dataset.id),
+  member: el => memberModal(el.dataset.id),
+  contract: el => contractModal(el.dataset.id),
+  cTab: el => contractModal(el.dataset.id, el.dataset.v),
+  newBooking: () => bookingModal(),
+  bookUnit: el => bookingModal({ unitId: el.dataset.id }),
+  bookForMember: el => bookingModal({ memberId: el.dataset.id }),
+  bookFromCalc: () => { const p = $('#view')._plan; const d = { ...p.d }; bookingModal({ unitId: p.u.id, prefill: d }); },
+  saveBooking,
+  newMemberInline: () => {
+    const keep = $('#modalRoot').innerHTML;
+    const prevForm = $('#planForm') ? formData($('#planForm')) : null; const prevL = $('#lForm') ? formData($('#lForm')) : null; const trBtn = $('[data-act=saveTransfer]'); const trId = trBtn && trBtn.dataset.id;
+    editMember(null, null, (m) => { if (prevForm) bookingModal({ unitId: prevForm.unitId, memberId: m.id, prefill: { ...prevForm, memberId: m.id } }); else if (prevL) { leaseModal(prevL.unitId); const f = $('#lForm'); for (const k in prevL) if (f[k]) f[k].value = prevL[k]; f.memberId.value = m.id; } else if (trId) { ACTIONS.transfer({ dataset: { id: trId } }); $('#tForm').to.value = m.id; } else $('#modalRoot').innerHTML = keep; });
+  },
+  preset: el => { const [dp, mo, fr] = el.dataset.p.split(',').map(Number); const f = $('#planForm'); f.downPct.value = dp; f.months.value = mo; f.freq.value = fr; f.discountPct.value = 0; f.allocPct.value = DB.settings.allocPct; f.possPct.value = DB.settings.possPct; f.possMonth.value = mo; f.dispatchEvent(new Event('change')); },
+  presetCash: () => { const f = $('#planForm'); f.downPct.value = 100; f.months.value = 0; f.allocPct.value = 0; f.possPct.value = 0; f.discountPct.value = DB.settings.cashDiscountPct; f.dispatchEvent(new Event('change')); },
+  printPlan: () => { const p = $('#view')._plan; printDoc(docHeader('PAYMENT PLAN QUOTATION', 'Valid for 7 days') + `<div class="card">${planSummaryHTML(p, false)}</div><p style="font-size:10px">Prices subject to change. Possession, transfer and utility connection charges are separate. Late payments attract surcharge as per policy.</p>`); },
+  newLease: () => leaseModal(),
+  leaseUnit: el => leaseModal(el.dataset.id),
+  saveLease: () => {
+    const f = $('#lForm'); if (!f.reportValidity()) return; const d = formData(f); const u = byId('units', d.unitId);
+    if (u.status !== 'available') return toast('Unit not available');
+    const p = { start: d.start, months: num(d.months), rent: num(d.rent), escalationPct: num(d.escalationPct), deposit: num(d.deposit) };
+    const n = DB.contracts.filter(c => c.kind === 'lease').length;
+    const c = { id: uid(), kind: 'lease', fileNo: 'LSE-' + (101 + n), unitId: u.id, memberId: d.memberId, dealerId: null, date: d.start, price: 0, plan: p, schedule: buildLeaseSchedule(p), status: 'active', waivers: [], transfers: [], notes: '' };
+    DB.contracts.push(c); u.status = 'leased'; closeModal(); commit(`Lease ${c.fileNo}: ${unitName(u)} to ${member(d.memberId).name} at ${fmt(p.rent)}/month`); contractModal(c.id);
+  },
+  newPayment: () => paymentModal(),
+  payFor: el => paymentModal(el.dataset.id),
+  savePayment: () => {
+    const f = $('#pForm'); if (!f.reportValidity()) return; const d = formData(f);
+    const c = byId('contracts', d.contractId), amt = Math.round(num(d.amount));
+    if (amt <= 0) return toast('Enter an amount');
+    const p = { id: uid(), contractId: c.id, date: d.date, amount: amt, method: d.method, ref: d.ref, applyTo: d.applyTo, receiptNo: 'R-' + (++DB.settings.receiptSeq), note: d.note };
+    DB.payments.push(p); invalidate(); refreshUnitStatus(c);
+    closeModal(); commit(`Receipt ${p.receiptNo}: ${fmt(amt)} (${p.applyTo}) on ${c.fileNo} via ${p.method}`);
+    toast('Payment saved'); printDoc(receiptHTML(p));
+  },
+  receipt: el => printDoc(receiptHTML(byId('payments', el.dataset.id))),
+  delPayment: el => { const p = byId('payments', el.dataset.id); if (!confirm(`Reverse receipt ${p.receiptNo} for ${fmt(p.amount)}? This is logged.`)) return; const reason = prompt('Reason for reversal (e.g. cheque bounced):'); if (!reason) return; DB.payments = DB.payments.filter(x => x.id !== p.id); const c = byId('contracts', p.contractId); invalidate(); if (c) { if (c.status === 'completed') c.status = 'active'; refreshUnitStatus(c); } commit(`Receipt ${p.receiptNo} reversed (${fmt(p.amount)}): ${reason}`); },
+  payAll: () => { UI.pay.month = ''; render(); },
+  statement: el => printDoc(statementHTML(byId('contracts', el.dataset.id))),
+  notice: el => { const c = byId('contracts', el.dataset.id); log(`Notice printed for ${c.fileNo}`); save(); printDoc(noticeHTML(c)); },
+  ndc: el => { const c = byId('contracts', el.dataset.id), m = member(c.memberId), u = unit(c.unitId), l = ledger(c); printDoc(docHeader('NO DEMAND CERTIFICATE', esc(c.fileNo)) + `<p>This is to certify that <b>${esc(m.name)}</b> (CNIC ${esc(m.cnic)}) has paid the full price of ${fmt(l.total)} against Unit <b>${esc(unitName(u))}</b> (${esc(u.type)}, ${esc(sizeLabel(u.size))}), file ${esc(c.fileNo)}. ${l.fineBal ? `<b>Note:</b> late surcharge of ${fmt(l.fineBal)} is outstanding.` : 'No dues are outstanding against this file as of ' + fmtDate(today()) + '.'}</p><p>Possession, utility connection and transfer charges, if applicable, are payable separately.</p><div class="sig"><div>Accounts</div><div>Authorised signatory</div></div>`); },
+  waive: el => {
+    const c = byId('contracts', el.dataset.id), l = ledger(c);
+    openModal('Waive late fine — ' + c.fileNo, `<p>Fine balance: <b>${fmt(l.fineBal)}</b>. Waivers are recorded permanently in the file and audit log.</p><form class="form" id="wForm"><label class="f">Amount to waive<input name="amount" type="number" max="${l.fineBal}" value="${l.fineBal}" required></label><label class="f">Approved by<input name="by" required></label><label class="f full">Reason<input name="reason" required></label></form>`, `<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveWaive" data-id="${c.id}">Waive</button>`);
+  },
+  saveWaive: el => { const f = $('#wForm'); if (!f.reportValidity()) return; const d = formData(f), c = byId('contracts', el.dataset.id); const amt = Math.min(num(d.amount), ledger(c).fineBal); c.waivers = c.waivers || []; c.waivers.push({ date: today(), amount: amt, by: d.by, reason: d.reason }); closeModal(); commit(`Fine waiver ${fmt(amt)} on ${c.fileNo} by ${d.by}: ${d.reason}`); contractModal(c.id); },
+  transfer: el => {
+    const c = byId('contracts', el.dataset.id), l = ledger(c), s = DB.settings, u = unit(c.unitId);
+    const blocked = s.ndcRequired && (l.overdue > 0 || l.fineBal > 0);
+    const fee = Math.round(u.size * s.transferFeePerMarla);
+    openModal('Transfer file ' + c.fileNo, blocked ? `<div class="alert bad">Transfer blocked: ${fmt(l.overdue)} overdue and ${fmt(l.fineBal)} fines must be cleared first (NDC rule).</div>` : `<p>Current holder: <b>${esc(member(c.memberId).name)}</b>. Transfer fee: <b>${fmt(fee)}</b> (${sizeLabel(u.size)} × ${fmt(s.transferFeePerMarla)}). Collect withholding tax from both parties as applicable and attach challans.</p><form class="form" id="tForm"><label class="f full">New holder<select name="to" required><option value="">— select registered member —</option>${opt(DB.members.filter(m => m.id !== c.memberId), '', m => `${m.name} · ${m.regNo} · ${m.cnic}`, m => m.id)}</select></label><label class="f">Transfer fee received<input name="fee" type="number" value="${fee}"></label><label class="f">Method<select name="method">${opt(METHODS, 'Bank deposit')}</select></label><label class="f">Date<input type="date" name="date" value="${today()}"></label></form>`,
+      blocked ? `<button class="btn" data-act="close">Close</button>` : `<button class="btn" data-act="newMemberInline">＋ Register buyer</button><span class="spacer"></span><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveTransfer" data-id="${c.id}">Transfer</button>`);
+  },
+  saveTransfer: el => { const f = $('#tForm'); if (!f.reportValidity()) return; const d = formData(f), c = byId('contracts', el.dataset.id); const from = c.memberId; if (member(d.to).kyc !== 'verified' && !confirm('New holder KYC is pending. Continue anyway?')) return; c.transfers = c.transfers || []; c.transfers.push({ date: d.date, from, to: d.to, fee: num(d.fee) }); c.memberId = d.to; if (num(d.fee) > 0) DB.payments.push({ id: uid(), contractId: c.id, date: d.date, amount: num(d.fee), method: d.method, ref: '', applyTo: 'fee', receiptNo: 'R-' + (++DB.settings.receiptSeq), note: 'Transfer fee' }); closeModal(); commit(`File ${c.fileNo} transferred from ${member(from).name} to ${member(d.to).name}`); contractModal(c.id, 'history'); },
+  cancelC: el => {
+    const c = byId('contracts', el.dataset.id), l = ledger(c), s = DB.settings, isLease = c.kind === 'lease';
+    const refund = isLease ? 0 : Math.round(l.paid * (1 - s.cancelDeductPct / 100));
+    openModal((isLease ? 'Terminate lease ' : 'Cancel file ') + c.fileNo, `${!isLease && l.missed < s.cancelAfterMissed ? `<div class="alert warn">Only ${l.missed} missed installment(s); policy threshold is ${s.cancelAfterMissed}. Cancel only on request or with management approval.</div>` : ''}<p>Paid so far: <b>${fmt(l.paid)}</b>.${isLease ? ` Security deposit to settle: ${fmt(c.plan.deposit)} less any dues.` : ` Refundable after ${s.cancelDeductPct}% deduction: <b>${fmt(refund)}</b>.`} The unit returns to available inventory.</p><form class="form" id="cForm"><label class="f">Refund amount<input name="refund" type="number" value="${refund}"></label><label class="f">Approved by<input name="by" required></label><label class="f full">Reason<input name="reason" required></label></form>`, `<button class="btn" data-act="close">Back</button><button class="btn bad" data-act="saveCancel" data-id="${c.id}">Confirm</button>`);
+  },
+  saveCancel: el => { const f = $('#cForm'); if (!f.reportValidity()) return; const d = formData(f), c = byId('contracts', el.dataset.id); c.status = 'cancelled'; c.cancel = { date: today(), refund: num(d.refund), reason: d.reason + ' (approved by ' + d.by + ')' }; refreshUnitStatus(c); closeModal(); commit(`${c.fileNo} cancelled; refund ${fmt(num(d.refund))}; ${d.reason} — ${d.by}`); },
+  newMember: () => editMember(null),
+  editMember: el => editMember(el.dataset.id),
+  saveMember: el => {
+    const f = $('#mForm'); if (!f.reportValidity()) return; const d = formData(f); const id = el.dataset.id;
+    if (d.cnic && DB.members.some(m => m.cnic === d.cnic && m.id !== id)) return toast('A member with this CNIC already exists');
+    const then = $('#modalRoot')._then; $('#modalRoot')._then = null;
+    let m;
+    if (id) { m = byId('members', id); Object.assign(m, d); commit(`Member updated: ${m.name}`); memberModal(id); }
+    else { const n = DB.members.length; m = { id: uid(), regNo: 'M-' + (2001 + n), joined: today(), ...d }; while (DB.members.some(x => x.regNo === m.regNo)) m.regNo = 'M-' + (parseInt(m.regNo.slice(2)) + 1); DB.members.push(m); commit(`Member registered: ${m.name} (${m.regNo})`); if (then) then(m); else memberModal(m.id); }
+    toast('Saved');
+  },
+  delMember: el => { const m = byId('members', el.dataset.id); if (!confirm('Delete ' + m.name + '?')) return; DB.members = DB.members.filter(x => x.id !== m.id); closeModal(); commit('Member deleted: ' + m.name); },
+  addUnits: () => openModal('Add units (bulk)', unitForm({}, true), `<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveUnits">Add</button>`),
+  saveUnits: () => { const f = $('#uForm'); if (!f.reportValidity()) return; const d = formData(f); let added = 0, skipped = 0; for (let n = num(d.from); n <= num(d.to); n++) { if (DB.units.some(u => u.block === d.block && u.number === String(n))) { skipped++; continue; } DB.units.push({ id: uid(), block: d.block, number: String(n), type: d.type, size: num(d.size), rate: num(d.rate), corner: false, park: false, boulevard: false, status: 'available', notes: '' }); added++; } closeModal(); commit(`${added} units added to block ${d.block}`); toast(`${added} added${skipped ? `, ${skipped} skipped (already exist)` : ''}`); },
+  editUnit: el => { const u = byId('units', el.dataset.id); openModal('Edit unit ' + unitName(u), unitForm(u), `<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveUnit" data-id="${u.id}">Save</button>`); },
+  saveUnit: el => { const f = $('#uForm'); if (!f.reportValidity()) return; const d = formData(f), u = byId('units', el.dataset.id); const old = unitPrice(u); Object.assign(u, { block: d.block, number: d.number, type: d.type, size: num(d.size), rate: num(d.rate), corner: d.corner, park: d.park, boulevard: d.boulevard, notes: d.notes }); commit(`Unit ${unitName(u)} updated (price ${fmt(old)} → ${fmt(unitPrice(u))})`); unitModal(u.id); },
+  delUnit: el => { const u = byId('units', el.dataset.id); if (!confirm('Delete unit ' + unitName(u) + '?')) return; DB.units = DB.units.filter(x => x.id !== u.id); closeModal(); commit('Unit deleted: ' + unitName(u)); },
+  holdUnit: el => { const u = byId('units', el.dataset.id); u.status = u.status === 'hold' ? 'available' : 'hold'; commit(`Unit ${unitName(u)} ${u.status === 'hold' ? 'put on hold' : 'released'}`); unitModal(u.id); },
+  newDealer: () => dealerModal(),
+  editDealer: el => dealerModal(el.dataset.id),
+  saveDealer: el => { const f = $('#dForm'); if (!f.reportValidity()) return; const d = formData(f); let x = el.dataset.id ? byId('dealers', el.dataset.id) : null; if (x) Object.assign(x, { name: d.name, phone: d.phone, commissionPct: num(d.commissionPct) }); else DB.dealers.push(x = { id: uid(), name: d.name, phone: d.phone, commissionPct: num(d.commissionPct) }); closeModal(); commit('Dealer saved: ' + x.name); },
+  newPayout: () => openModal('Record commission payout', `<form class="form" id="poForm"><label class="f">Dealer<select name="dealerId">${opt(DB.dealers, '', d => d.name, d => d.id)}</select></label><label class="f">Amount<input name="amount" type="number" required></label><label class="f">Date<input name="date" type="date" value="${today()}"></label><label class="f full">Note<input name="note" value="Commission payout"></label></form>`, `<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="savePayout">Save</button>`),
+  savePayout: () => { const f = $('#poForm'); if (!f.reportValidity()) return; const d = formData(f); DB.payouts.push({ id: uid(), dealerId: d.dealerId, date: d.date, amount: num(d.amount), note: d.note }); closeModal(); commit(`Commission ${fmt(num(d.amount))} paid to ${dealer(d.dealerId)?.name}`); },
+  newLead: () => leadModal(),
+  editLead: el => leadModal(el.dataset.id),
+  saveLead: el => { const f = $('#ldForm'); if (!f.reportValidity()) return; const d = formData(f); let x = el.dataset.id ? byId('leads', el.dataset.id) : null; if (x) Object.assign(x, d); else DB.leads.push(x = { id: uid(), ...d }); closeModal(); commit('Lead saved: ' + x.name); },
+  convertLead: el => { const l = byId('leads', el.dataset.id); editMember(null, { name: l.name, phone: l.phone, notes: 'Interest: ' + l.interest + ' · source: ' + l.source }, m => { l.stage = 'booked'; commit(`Lead ${l.name} converted to member ${m.regNo}`); bookingModal({ memberId: m.id, prefill: { dealerId: l.dealerId || '' } }); }); },
+  newComp: () => compModal(),
+  editComp: el => compModal(el.dataset.id),
+  saveComp: el => { const f = $('#coForm'); if (!f.reportValidity()) return; const d = formData(f); let x = el.dataset.id ? byId('compliance', el.dataset.id) : null; if (x) Object.assign(x, d); else DB.compliance.push(x = { id: uid(), status: 'open', ...d }); closeModal(); commit('Compliance item saved: ' + x.title); },
+  delComp: el => { const x = byId('compliance', el.dataset.id); if (!confirm('Delete this item?')) return; DB.compliance = DB.compliance.filter(c => c.id !== x.id); closeModal(); commit('Compliance item deleted: ' + x.title); },
+  compDone: el => { const x = byId('compliance', el.dataset.id); x.status = 'done'; x.doneOn = today(); const step = { monthly: 1, quarterly: 3, yearly: 12 }[x.recurrence]; if (step) DB.compliance.push({ ...x, id: uid(), status: 'open', doneOn: null, due: addMonths(x.due, step) }); commit(`Compliance done: ${x.title}${step ? ' (next due ' + fmtDate(addMonths(x.due, step)) + ')' : ''}`); },
+  exportJSON: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(DB, null, 1)], { type: 'application/json' })); a.download = `pvc-backup-${today()}.json`; a.click(); log('Backup exported'); save(); },
+  resetDemo: () => { if (!confirm('Replace ALL data with demo data?')) return; DB = seedDemo(); commit(); toast('Demo data loaded'); },
+  wipe: () => { if (prompt('Type DELETE to remove all data and start empty') !== 'DELETE') return; const s = DB.settings; DB = emptyDB(); DB.settings = s; commit('All data cleared'); },
+  exportUnits: () => csvDownload('inventory.csv', [['Block', 'Number', 'Type', 'Size (marla)', 'Rate', 'Features', 'Price', 'Status'], ...DB.units.map(u => [u.block, u.number, u.type, u.size, u.rate, features(u).join('; '), unitPrice(u), u.status])]),
+  exportMembers: () => csvDownload('members.csv', [['Reg #', 'Name', 'CNIC', 'Phone', 'Email', 'City', 'Overseas', 'KYC', 'Nominee'], ...DB.members.map(m => [m.regNo, m.name, m.cnic, m.phone, m.email, m.city, m.overseas ? 'yes' : 'no', m.kyc, m.nominee])]),
+  exportContracts: () => csvDownload('files.csv', [['File #', 'Kind', 'Unit', 'Member', 'CNIC', 'Date', 'Price', 'Paid', 'Balance', 'Overdue', 'Fine balance', 'Status', 'Dealer'], ...DB.contracts.map(c => { const l = L(c), m = member(c.memberId); return [c.fileNo, c.kind, unitName(unit(c.unitId)), m.name, m.cnic, c.date, l.total, l.paid, l.balance, l.overdue, l.fineBal, c.status, dealer(c.dealerId)?.name || '']; })]),
+  exportPayments: () => csvDownload('payments.csv', [['Date', 'Receipt', 'File #', 'Member', 'Type', 'Method', 'Ref', 'Amount'], ...DB.payments.map(p => { const c = byId('contracts', p.contractId); return [p.date, p.receiptNo, c?.fileNo, member(c?.memberId).name, p.applyTo, p.method, p.ref, p.amount]; })]),
+  exportDefaulters: () => csvDownload('defaulters.csv', [['File #', 'Member', 'Phone', 'Overdue', 'Missed', 'Days late', 'Fine due'], ...defaulters().map(({ c, l }) => [c.fileNo, member(c.memberId).name, member(c.memberId).phone, l.overdue, l.missed, l.maxLate, l.fineBal])]),
+  printAging: () => printDoc(docHeader('DEFAULTERS LIST', '') + `<table><thead><tr><th>File</th><th>Member</th><th>Phone</th><th>Overdue</th><th>Missed</th><th>Days late</th><th>Fine</th></tr></thead><tbody>${defaulters().map(({ c, l }) => `<tr><td>${esc(c.fileNo)}</td><td>${esc(member(c.memberId).name)}</td><td>${esc(member(c.memberId).phone)}</td><td>${fmt(l.overdue)}</td><td>${l.missed}</td><td>${l.maxLate}</td><td>${fmt(l.fineBal)}</td></tr>`).join('')}</tbody></table>`)
+};
+function dealerModal(id) { const d = id ? byId('dealers', id) : {}; openModal(id ? 'Edit dealer' : 'Add dealer', `<form class="form" id="dForm"><label class="f">Name<input name="name" required value="${esc(d.name || '')}"></label><label class="f">Phone<input name="phone" value="${esc(d.phone || '')}"></label><label class="f">Commission % on collections<input name="commissionPct" type="number" step="0.1" value="${d.commissionPct ?? 1}"></label></form>`, `<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveDealer" data-id="${id || ''}">Save</button>`); }
+function leadModal(id) { const l = id ? byId('leads', id) : { stage: 'new', followUp: addDays(today(), 2) }; openModal(id ? 'Edit lead' : 'Add lead', `<form class="form" id="ldForm"><label class="f">Name<input name="name" required value="${esc(l.name || '')}"></label><label class="f">Phone<input name="phone" value="${esc(l.phone || '')}"></label><label class="f">Interest<input name="interest" value="${esc(l.interest || '')}"></label><label class="f">Source<select name="source">${opt(['Walk-in', 'Facebook', 'Instagram', 'Website', 'Referral', 'Dealer', 'Expo', 'Other'], l.source)}</select></label><label class="f">Dealer<select name="dealerId"><option value="">—</option>${opt(DB.dealers, l.dealerId, d => d.name, d => d.id)}</select></label><label class="f">Stage<select name="stage">${opt(LEAD_STAGES, l.stage)}</select></label><label class="f">Next follow-up<input type="date" name="followUp" value="${esc(l.followUp || '')}"></label><label class="f full">Notes<input name="notes" value="${esc(l.notes || '')}"></label></form>`, `<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveLead" data-id="${id || ''}">Save</button>`); }
+function compModal(id) { const c = id ? byId('compliance', id) : { due: today(), recurrence: 'none', cat: COMP_CATS[0] }; openModal(id ? 'Edit compliance item' : 'Add compliance item', `<form class="form" id="coForm"><label class="f full">Item<input name="title" required value="${esc(c.title || '')}"></label><label class="f">Category<select name="cat">${opt(COMP_CATS, c.cat)}</select></label><label class="f">Owner<input name="owner" value="${esc(c.owner || '')}"></label><label class="f">Due date<input type="date" name="due" required value="${esc(c.due)}"></label><label class="f">Repeats<select name="recurrence">${opt(['none', 'monthly', 'quarterly', 'yearly'], c.recurrence)}</select></label><label class="f full">Notes<input name="notes" value="${esc(c.notes || '')}"></label></form>`, `${id ? `<button class="btn bad" data-act="delComp" data-id="${id}">Delete</button><span class="spacer"></span>` : ''}<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveComp" data-id="${id || ''}">Save</button>`); }
+
+/* ===================== Global events ===================== */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const fn = ACTIONS[el.dataset.act]; if (!fn) return;
+  if (el.tagName === 'SELECT') return;
+  if (el.tagName === 'A' && el.getAttribute('href') === '#') e.preventDefault();
+  if (el.tagName === 'A' && el.target === '_blank') return;
+  fn(el, e);
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.act === 'leadStage') { const l = byId('leads', el.dataset.id); l.stage = el.value; commit(`Lead ${l.name} → ${el.value}`); return; }
+  if (el.dataset.f && el.tagName === 'SELECT' || el.dataset.f && el.type === 'month') setFilter(el);
+});
+let fT;
+document.addEventListener('input', e => { const el = e.target; if (el.dataset.f && el.tagName === 'INPUT' && el.type !== 'month') { clearTimeout(fT); fT = setTimeout(() => { setFilter(el); const n = $(`[data-f="${el.dataset.f}"]`); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 200); } });
+function setFilter(el) { const [a, b] = el.dataset.f.split('.'); UI[a][b] = el.value; render(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+load();
+render();
+
+</script>
+</body>
+</html>
