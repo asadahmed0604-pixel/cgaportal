@@ -1074,3 +1074,17 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
 - **📊 Homework submission report** has a **Quality issues** column, also in the CSV.
 - Parents and students see the quality in the app (homework list and My Report) and in the parents' chat homework answer.
 - Data: `homework.quality = {studentId: code}`, kept only for submitted students. On a teacher save the server keeps only known codes, only for students in the class who submitted, and keeps other classes' entries.
+
+## v174 — Frozen students are not listed or marked
+- From the day a student is set to **Freeze**, they no longer appear in:
+  - daily attendance and its summary;
+  - Evening / Online class attendance;
+  - test / exam marks lists, and "Missing a student?";
+  - the teacher's dashboard student list and behaviour notes;
+  - PTM lists;
+  - the teachers' portal (the server no longer sends them);
+  - Evening assignments.
+- Frozen students cannot be marked. The attendance header shows "❄ n frozen not listed" (hover for names). The marks window shows "❄ Frozen — not listed, cannot be marked: …".
+- Older records stay as they are. Dates before the freeze still show the student, e.g. attendance before the freeze day.
+- Changing status from the student profile now records the date (`statusSince`). A freeze with no date counts as frozen from the start.
+- Setting the student back to **Active** brings them back everywhere.
