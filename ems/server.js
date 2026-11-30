@@ -270,8 +270,10 @@ function activeNow(d) {
   const m = pktToday().slice(0, 7), RM = new Set();
   (d.students || []).forEach((s) => { if (s.roster) Object.keys(s.roster).forEach((k) => RM.add(k)); });
   const rm = [...RM].sort(), has = RM.has(m), lastR = rm.filter((k) => k < m).pop();
+  const today = pktToday();
   return (s) => {
     if (s.joinMonth && m < s.joinMonth) return false;
+    if (s.status === "Freeze" && (!s.statusSince || String(s.statusSince).slice(0, 10) <= today)) return false;   // v174: frozen bacha teacher ko nahi
     if (has) return !!(s.roster && s.roster[m] === "Active") || (s.joinMonth === m && !(s.roster && s.roster[m]) && s.status === "Active");
     if (lastR && s.roster && Object.keys(s.roster).length && !s.roster[lastR] && !Object.keys(s.roster).some((k) => k > lastR)) return false;
     if (s.doj && s.doj.slice(0, 7) > m) return false;

@@ -1545,7 +1545,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v173 · 19 Nov 2026";
+const BUILD = "v174 · 28 Nov 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -2112,9 +2112,14 @@ function inMonth(s, m, RM){
   if(lastR && s.roster && Object.keys(s.roster).length && !s.roster[lastR] && !Object.keys(s.roster).some(k=>k > lastR)) return false;
   return joinedBy(s, m) && (s.status !== "Left" || !!(s.statusSince && s.statusSince.slice(0,7) > m));
 }
+/* v174: Freeze — us din se bacha attendance / class lists / tests mein nahi aata, mark nahi ho sakta (purana record wese hi rehta hai).
+   statusSince na ho (purana freeze) to hamesha frozen. */
+const frozenOn = (s, d) => !!s && s.status === "Freeze" && (!s.statusSince || String(s.statusSince).slice(0,10) <= String(d||todayStr()).slice(0,10));
+const frozenTxt = s => s.statusSince ? `frozen since ${fmtD(String(s.statusSince).slice(0,10))}` : "frozen";
 function activeIn(s, m, RM){
   RM = RM || rosterMonths();
   if(s.joinMonth && m < s.joinMonth) return false;
+  if(s.status === "Freeze" && (!s.statusSince || String(s.statusSince).slice(0,7) < m)) return false;   // v174: roster "Active" ho tab bhi
   if(RM.includes(m)) return !!(s.roster && s.roster[m] === "Active") || (s.joinMonth === m && !(s.roster && s.roster[m]) && s.status === "Active");
   if(!inMonth(s, m, RM)) return false;
   return s.status === "Active" ? true : !!(s.statusSince && s.statusSince.slice(0,7) > m);
@@ -3514,7 +3519,7 @@ function swTab(btn,id){
   btn.classList.add("on");
   ["tpSub","tpIss","tpAtt","tpFee","tpExam","tpHw","tpRem"].forEach(t=>$(t) && $(t).classList.toggle("on",t===id));
 }
-function changeStatus(id,val){ stuById(id).status=val; save(); toast("Status: "+val); renderStudents(); renderDashboard(); }
+function changeStatus(id,val){ const st = stuById(id); if(st.status !== val){ st.status = val; st.statusSince = todayStr(); } save(); toast("Status: "+val); renderStudents(); renderDashboard(); }
 
 /* ---------- Download / print professional student profile ---------- */
 function downloadProfile(id){
@@ -3646,14 +3651,15 @@ function loadAttendance(){
   warn.innerHTML = "";
   /* v36: us mahine ki (ya aakhri) student list se — jo us mahine active hain */
   const RM = rosterMonths(), am = date.slice(0,7);
-  const pool = DB.students.filter(s=>s.shift===shift && activeIn(s, am, RM));
+  const pool0 = DB.students.filter(s=>s.shift===shift && activeIn(s, am, RM)), pool = pool0.filter(s=>!frozenOn(s, date));
+  const frz = pool0.filter(s=>frozenOn(s, date));
   const cls = $("attClass"), have = [...new Set(pool.flatMap(classesOf))];
   const order = CLASSES_BY_SHIFT[shift] || COURSES, keep = cls.value;
   cls.innerHTML = `<option value="">All classes (${pool.length})</option>` + order.filter(c=>have.includes(c)).concat(have.filter(c=>!order.includes(c)))
     .map(c=>`<option ${c===keep?"selected":""}>${esc(c)}</option>`).join("");
   const fc = cls.value;
   const stus = pool.filter(s=>!fc || inClass(s, fc)).sort((a,b)=>(a.course||"").localeCompare(b.course||"") || a.name.localeCompare(b.name));
-  warn.innerHTML = `<div class="sub" style="margin-bottom:8px">${fmtM(am)} ${RM.includes(am) ? "student list" : "latest student list (+ this month's new admissions)"} — ${stus.length} students · ${shift}</div>`;
+  warn.innerHTML = `<div class="sub" style="margin-bottom:8px">${fmtM(am)} ${RM.includes(am) ? "student list" : "latest student list (+ this month's new admissions)"} — ${stus.length} students · ${shift}${frz.length ? ` · <span title="${esc(frz.map(s=>s.name + " (" + frozenTxt(s) + ")").join(", "))}">❄ ${frz.length} frozen not listed</span>` : ""}</div>`;
   const saved = (DB.attendance[date]||{});
   attDraft = {};
   stus.forEach(s=>{ const r=saved[s.id]; attDraft[s.id] = r? {...r} : {s:null, t:SHIFT_START[shift], shift}; });
@@ -3678,7 +3684,7 @@ function drawAttSummary(){
   [...$("asSeg").children].forEach(b=>b.classList.toggle("on", b.textContent.includes(AS_SHIFT)));
   $("asDate").textContent = fmtD(date);
   const RM = rosterMonths(), am = date.slice(0,7);
-  const pool = DB.students.filter(st=>st.shift===AS_SHIFT && activeIn(st, am, RM));
+  const pool = DB.students.filter(st=>st.shift===AS_SHIFT && activeIn(st, am, RM) && !frozenOn(st, date));
   const rec = st => day[st.id] && (!day[st.id].shift || day[st.id].shift === AS_SHIFT) ? day[st.id] : null;
   const by = {P:[], L:[], A:[], E:[], N:[]};
   pool.forEach(st=>{ const r = rec(st); by[r ? r.s : "N"] && by[r ? r.s : "N"].push(st); });
@@ -4665,9 +4671,9 @@ function bhBadge(){
   b.innerHTML = `<span class="ico">🧭</span> Behaviour & Discipline${n ? ` <span class="badge b-unpaid" style="margin-left:4px">${n}</span>` : ""}`;
 }
 function myNoteStudents(){
-  if(!IS_TEACHER) return DB.students.filter(st=>st.status !== "Left");
+  if(!IS_TEACHER) return DB.students.filter(st=>st.status !== "Left" && !frozenOn(st));
   const keys = [...myClassKeys()], so = mySubjMap();
-  return DB.students.filter(st=>st.status !== "Left" && keys.some(k=>teachesStu(st, k, so)));
+  return DB.students.filter(st=>st.status !== "Left" && !frozenOn(st) && keys.some(k=>teachesStu(st, k, so)));
 }
 function renderBehaviour(){
   DB.stuNotes = DB.stuNotes || [];
@@ -4812,7 +4818,7 @@ function ptmClasses(x){
 }
 function ptmStudents(x, c){
   const cls = c ? [c] : ptmClasses(x), so = IS_TEACHER ? mySubjMap() : null;
-  return DB.students.filter(st=>st.shift==="Morning" && st.status!=="Left" && cls.some(k=>inClass(st, k) && (!so || teachesStu(st, "Morning|"+k, so)))).sort((a,b)=>a.course.localeCompare(b.course) || a.name.localeCompare(b.name));
+  return DB.students.filter(st=>st.shift==="Morning" && st.status!=="Left" && !frozenOn(st, x && x.date) && cls.some(k=>inClass(st, k) && (!so || teachesStu(st, "Morning|"+k, so)))).sort((a,b)=>a.course.localeCompare(b.course) || a.name.localeCompare(b.name));
 }
 /* bache ke liye: kisi ne bhi "met" kaha to aaye; sab ne "N" kaha to nahi aaye */
 function ptmMet(x, sid){
@@ -7799,7 +7805,7 @@ function takesSubject(st, subject){
 function testStudents(t){
   const m = String(t.date||wm()).slice(0,7), RM = rosterMonths();
   const has = new Set(testMarks(t).map(e=>e.studentId));
-  return DB.students.filter(st=>(tInc(t, st.id) && st.status !== "Left") || (has.has(st.id) && !morningSkip(stuAt(st, t.date), t.subject)) || (inSC(stuAt(st, t.date), t.shift, t.course, !!t.examId) && st.status!=="Left" && inMonth(st, m, RM) && joinedOn(st, t.date)
+  return DB.students.filter(st=>(tInc(t, st.id) && st.status !== "Left" && !frozenOn(st, t.date)) || (has.has(st.id) && !morningSkip(stuAt(st, t.date), t.subject)) || (inSC(stuAt(st, t.date), t.shift, t.course, !!t.examId) && st.status!=="Left" && !frozenOn(st, t.date) && inMonth(st, m, RM) && joinedOn(st, t.date)
       && takesSubject(stuAt(st, t.date), t.subject)))
     .sort((a,b)=>a.name.localeCompare(b.name));
 }
@@ -8159,6 +8165,7 @@ function openMarks(id){
     ${(miss=>miss.length ? `<details class="note" style="margin-top:10px" ${miss.length <= 3 ? "open" : ""}><summary style="cursor:pointer"><b>👀 Missing a student?</b> ${miss.length} student${miss.length>1?"s":""} of ${esc(t.course)} ${miss.length>1?"are":"is"} not in this list — see why, and add them</summary>
       <table style="margin-top:6px"><tbody>${miss.map(o=>`<tr><td><b>${esc(o.st.name)}</b> <span class="sub">${esc(o.st.regNo||"")} · now ${esc(o.st.course)} · ${esc(o.st.shift)}</span><br><span class="sub">Not listed: ${esc(o.why)}</span></td>
         <td style="white-space:nowrap;text-align:right"><button class="btn-line btn-sm" onclick="testInclude('${id}','${o.st.id}')">+ Add to this paper</button>${t.examId ? ` <button class="btn-black btn-sm" onclick="testInclude('${id}','${o.st.id}',true)">+ Add to all ${esc(t.course)} papers of this exam</button>` : ""}</td></tr>`).join("")}</tbody></table></details>` : "")(testMissing(t))}
+    ${(fz=>fz.length ? `<p class="sub" style="margin-top:8px">❄ Frozen — not listed, cannot be marked: ${fz.map(st=>`${esc(st.name)} <span class="sub">(${esc(frozenTxt(st))})</span>`).join(", ")}</p>` : "")(testFrozen(t))}
     <div class="modal-foot"><button class="btn-line" onclick="closeModal()">Close</button><button class="btn-red" onclick="saveMarks()">Save marks</button></div>`, true);
   mkCount();
 }
@@ -8166,6 +8173,7 @@ function openMarks(id){
 function whyNotInTest(st, t){
   const x = stuAt(st, t.date), m = String(t.date||wm()).slice(0,7);
   if(st.status === "Left") return "marked as Left";
+  if(frozenOn(st, t.date)) return frozenTxt(st);
   if(t.shift !== "Online" && isOnline(x) && x.shift === t.shift && inClass(x, t.course) && !t.examId) return "online student — in the 🌐 Online class (not in onsite tests)";
   if(!inSC(x, t.shift, t.course, true)) return `class on ${fmtD(t.date)} was ${x.course} · ${x.shift}${(st.classHist||[]).length ? " (from the class history)" : ""}`;
   if(!inMonth(st, m, rosterMonths())) return `not on the ${fmtM(m)} class list (join month / monthly roster)`;
@@ -8175,10 +8183,14 @@ function whyNotInTest(st, t){
 }
 function testMissing(t){
   const inL = new Set(testStudents(t).map(x=>x.id));
-  return DB.students.filter(st=>st.status !== "Left" && !inL.has(st.id) && (
+  return DB.students.filter(st=>st.status !== "Left" && !frozenOn(st, t.date) && !inL.has(st.id) && (
       inSC(st, t.shift, t.course, true) || inSC(stuAt(st, t.date), t.shift, t.course, true) || (t.shift === "Online" && isOnline(st) && inClass(st, t.course))
       || (st.prevClass && st.prevClass.course === t.course) || (st.classHist||[]).some(h=>h.course === t.course && (h.shift||st.shift) === t.shift)))
     .map(st=>({st, why: whyNotInTest(st, t) || "not matched"})).sort((a,b)=>a.st.name.localeCompare(b.st.name));
+}
+function testFrozen(t){
+  const inL = new Set(testStudents(t).map(x=>x.id));
+  return DB.students.filter(st=>!inL.has(st.id) && frozenOn(st, t.date) && (inSC(st, t.shift, t.course, true) || inSC(stuAt(st, t.date), t.shift, t.course, true))).sort((a,b)=>a.name.localeCompare(b.name));
 }
 function testInclude(tid, sid, all){
   const t = DB.tests.find(x=>x.id===tid); if(!t) return;
@@ -8880,7 +8892,7 @@ function renderMyDash(){
   const me = empById(MY_TID) || {name:"", assignments:[]};
   const m = wm(), RM = rosterMonths(), keys = [...myClassKeys()];
   const subjOf = mySubjMap();
-  const stus = DB.students.filter(st=>activeIn(st, m, RM) && keys.some(k=>teachesStu(st, k, subjOf)));
+  const stus = DB.students.filter(st=>activeIn(st, m, RM) && !frozenOn(st) && keys.some(k=>teachesStu(st, k, subjOf)));
   const people = uniqueStudents(stus);
   /* Evening class jis ka subject maloom nahi — poori class ginti mein (admin subject set kare) */
   const wholeCls = keys.filter(k=>subjWise(...k.split("|")) && !subjOf(k));
@@ -9530,9 +9542,9 @@ function caSubjects(c, tid, sh){
 }
 function caStudents(c, subj, date, sh, keep){
   const m = String(date).slice(0,7), RM = rosterMonths(); sh = sh || "Evening";
-  return DB.students.filter(st=>(keep && keep[st.id] && inSC(st, sh, c, true)) || (inSC(st, sh, c) && activeIn(st, m, RM)
+  return DB.students.filter(st=>!frozenOn(st, date) && ((keep && keep[st.id] && inSC(st, sh, c, true)) || (inSC(st, sh, c) && activeIn(st, m, RM)
     && (!subj || subj==="General" || !(st.subjects||[]).length || st.subjects.some(x=>subjLike(x.name, subj)))
-    && (sh !== "Online" || !IS_TEACHER || (st.subjects||[]).some(x=>x.teacherId===MY_TID))))
+    && (sh !== "Online" || !IS_TEACHER || (st.subjects||[]).some(x=>x.teacherId===MY_TID)))))
     .sort((a,b)=>a.name.localeCompare(b.name));
 }
 function loadClassAtt(){
