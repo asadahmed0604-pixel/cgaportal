@@ -1545,7 +1545,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v174 · 28 Nov 2026";
+const BUILD = "v175 · 30 Nov 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -11316,7 +11316,12 @@ function teacherPerfHTML(id, m){
 }
 function openEmpProfile(id, pm){
   const e = empById(id), PM = /^\d{4}-\d{2}$/.test(pm||"") ? pm : wm();
-  const myStu = DB.students.filter(s=>s.teacherId===id);
+  /* v175: is mahine ke bache (pichle mahine se aaye hon tab bhi) highlighted; baqi (Left / Freeze / is mahine ki list mein nahi) halke rang mein, neeche */
+  const RMn = rosterMonths(), mNow = thisMonth(), curS = st => activeIn(st, mNow, RMn) && !frozenOn(st);
+  const stuOrd = (a, b) => (curS(b) - curS(a)) || a.course.localeCompare(b.course) || a.name.localeCompare(b.name);
+  const curTag = st => curS(st) ? ` <span class="badge b-paid" title="On the ${fmtM(mNow)} list">${fmtM(mNow).split(" ")[0]}</span>` : ` <span class="sub" title="Not on this month's list">· previous${st.status !== "Active" ? " (" + esc(st.status) + ")" : ""}</span>`;
+  const curRow = st => curS(st) ? `style="background:#EAF6F0"` : `style="opacity:.55"`;
+  const myStu = DB.students.filter(s=>s.teacherId===id).sort(stuOrd);
   const ea = empAttSummary(id, e.doj);
   const eaRows = Object.keys(DB.empAttendance).filter(d=>empRecs(DB.empAttendance[d], id).length).sort().reverse().slice(0,30)
     .flatMap(d=>empRecs(DB.empAttendance[d], id).map(r=>`<tr><td>${fmtD(d)} <span class="sub">${r.shift}</span></td><td><span class="badge b-${r.s}">${EMP_ATT_LABEL[r.s]||r.s}</span>${+r.lm ? ` <span class="sub" style="color:var(--danger)">+${r.lm} min</span>` : ""}</td><td>${r.t||"—"}</td></tr>`)).join("");
@@ -11357,13 +11362,15 @@ function openEmpProfile(id, pm){
       <h3 style="font-size:.95rem">Assigned Classes & Shifts</h3>
       <div class="chips" style="margin-bottom:14px">${(e.assignments||[]).map(a=>`<span class="chip">${esc(asgLabel(a))}</span>`).join("")||"<span class='sub'>No assignments</span>"}</div>
       <h3 style="font-size:.95rem">Subject-wise Students</h3>
+      <p class="sub" style="margin:-4px 0 6px"><span style="background:#EAF6F0;padding:1px 6px;border-radius:4px">Highlighted</span> = on the ${fmtM(mNow)} list (including students carried over from earlier months). Faded = previous months only (left, frozen or not on this month's list).</p>
       <div class="tbl-wrap" style="margin-bottom:14px"><table><thead><tr><th>Student</th><th>Reg No</th><th>Class</th><th>Shift</th><th>Subject</th><th>Fee</th></tr></thead>
       <tbody>${(()=>{ const rows=[]; DB.students.forEach(st=>(st.subjects||[]).forEach(x=>{ if(x.teacherId===id) rows.push({st,x}); }));
-        return rows.length? rows.map(r=>`<tr><td><b>${esc(r.st.name)}</b></td><td>${esc(r.st.regNo)}</td><td>${esc(r.st.course)}</td><td>${r.st.shift}</td><td>${esc(r.x.name)}</td><td>${r.st.shift==="Evening"?money(r.x.fee):"—"}</td></tr>`).join("")
+        rows.sort((a,b)=>stuOrd(a.st, b.st)); const nc = new Set(rows.filter(r=>curS(r.st)).map(r=>r.st.id)).size;
+        return rows.length? `<tr><td colspan="6" class="sub">${nc} student${nc===1?"":"s"} this month · ${new Set(rows.map(r=>r.st.id)).size - nc} previous</td></tr>` + rows.map(r=>`<tr ${curRow(r.st)}><td><b>${esc(r.st.name)}</b>${curTag(r.st)}</td><td>${esc(r.st.regNo)}</td><td>${esc(r.st.course)}</td><td>${r.st.shift}</td><td>${esc(r.x.name)}</td><td>${r.st.shift==="Evening"?money(r.x.fee):"—"}</td></tr>`).join("")
           : `<tr><td colspan="6" class="empty">This teacher is not assigned to any student's subject</td></tr>`; })()}</tbody></table></div>
       <h3 style="font-size:.95rem">Class Teacher Of (${myStu.length})</h3>
       <div class="tbl-wrap"><table><thead><tr><th>Reg No</th><th>Name</th><th>Class</th><th>Shift</th><th>Status</th></tr></thead>
-      <tbody>${myStu.length? myStu.map(s=>`<tr><td>${esc(s.regNo)}</td><td>${esc(s.name)}</td><td>${esc(s.course)}</td><td>${s.shift}</td><td><span class="badge b-${s.status.toLowerCase()}">${s.status}</span></td></tr>`).join(""):`<tr><td colspan="5" class="empty">No students assigned</td></tr>`}</tbody></table></div>
+      <tbody>${myStu.length? myStu.map(s=>`<tr ${curRow(s)}><td>${esc(s.regNo)}</td><td>${esc(s.name)}${curTag(s)}</td><td>${esc(s.course)}</td><td>${s.shift}</td><td><span class="badge b-${s.status.toLowerCase()}">${s.status}</span></td></tr>`).join(""):`<tr><td colspan="5" class="empty">No students assigned</td></tr>`}</tbody></table></div>
     `:""}
   `, true);
 }
