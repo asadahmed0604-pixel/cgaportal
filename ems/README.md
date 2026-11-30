@@ -1088,3 +1088,11 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
 - Older records stay as they are. Dates before the freeze still show the student, e.g. attendance before the freeze day.
 - Changing status from the student profile now records the date (`statusSince`). A freeze with no date counts as frozen from the start.
 - Setting the student back to **Active** brings them back everywhere.
+
+## v175 — Employee profile: this month's students highlighted
+- Employees → Profile → **Subject-wise Students** and **Class Teacher Of** now:
+  - highlight students on the current month's list in green with a month tag, including students carried over from earlier months;
+  - show previous-month students faded, marked "· previous", with their status if Left or Freeze;
+  - list this month's students first.
+- A count line shows "n students this month · n previous".
+- "This month" follows the same rule as attendance: `activeIn(student, thisMonth)` and not frozen.
