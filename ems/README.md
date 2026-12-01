@@ -1116,3 +1116,10 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - the **year's class position**, based on marks % (absent = 0) among the class and shift.
   - Every paper of the year is still listed below.
 - The student / parents app shows an **Academic year 2026-27** tile with the year %.
+
+## v177 — Monthly report card is one page
+- A report card for **one month** (From = To, including bulk monthly report cards and the WhatsApp PDF) is now a **single page**:
+  - no second page, so no coordinator's remarks and no skill development box;
+  - the class position stays on the front;
+  - a signature line (Class Teacher · Principal / Admin · Parent) is added at the bottom.
+- Term and academic-year report cards (more than one month) still have the second page.

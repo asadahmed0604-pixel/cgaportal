@@ -1550,7 +1550,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v176 · 1 Dec 2026";
+const BUILD = "v177 · 1 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -3843,6 +3843,12 @@ async function reportCardPDF(d){
   doc.text(GRADE_KEY.replace(/–/g, "-"), x0, y - 4, {size:7, color:PC.muted, maxW:W});
   const foot = (left, right)=>{ doc.rect(x0, PDF_H - 34, W, 1.6, {fill:PC.teal});
     doc.text(left, x0, PDF_H - 22, {size:7, color:PC.muted}); doc.text(right, x0 + W, PDF_H - 22, {size:7, color:PC.muted, align:"right"}); };
+  /* v177: mahana report card — sirf aik page (coordinator remarks / skill development wala doosra page nahi) */
+  if(rcMonthly(d)){
+    if(d.rank){ more(24); doc.text(`Class position ${d.rank} / ${d.rankOf}${d.classAvg ? `  ·  class average ${d.classAvg}%` : ""}`, x0, y + 6, {size:9, bold:true, color:PC.navy}); y += 20; }
+    foot("Issued: " + fmtD(todayStr()), `${DB.settings.name || "Cambridge Grads Academy"} - computer-generated report card`);
+    return doc.output();
+  }
   foot("Issued: " + fmtD(todayStr()), "Page 1 · remarks continued overleaf");
   /* v111: doosra page (back side) — position & conduct, teacher remarks, parent comments, aakhir mein Coordinator's remarks */
   page(); y = 28;
@@ -10266,9 +10272,10 @@ function transcriptHTML(d, forPrint){
         : `<tfoot><tr><td colspan="8" style="text-align:center">Absent in all tests</td></tr></tfoot>`) : ""}
     </table>
     <div class="rc-key"><b style="margin-right:2px">Grading:</b> ${key}</div>
-    <div class="rc-foot"><span>Issued: ${fmtD(todayStr())}</span><span>Page 1 of 2 · remarks continued overleaf →</span></div>
+    ${rcMonthly(d) ? `<div class="rc-sign"><span>Class Teacher</span><span>Principal / Admin</span><span>Parent / Guardian</span></div>` : ""}
+    <div class="rc-foot"><span>Issued: ${fmtD(todayStr())}</span><span>${rcMonthly(d) ? esc(A.name||"Cambridge Grads Academy") : "Page 1 of 2 · remarks continued overleaf →"}</span></div>
   </div>
-  ${rcBackHTML(d, forPrint, range)}`;
+  ${rcMonthly(d) ? "" : rcBackHTML(d, forPrint, range)}`;
 }
 /* v111: report card ka doosra page (back side — front/back print): position & conduct, teacher remarks,
    aakhir mein Coordinator's remarks (type kiye hon to wohi, warna hath se likhne ki lines), parent ke comments, signatures */
@@ -10293,6 +10300,8 @@ function rcSkillHTML(d){
       <div style="padding:8px 12px"><b style="font-size:.72rem">Teacher's comment:</b> ${e && e.note ? `<span style="white-space:pre-wrap">${esc(e.note)}</span>` : lines(B.length > 1 ? 1 : 2)}
       <div class="rc-by"><span>Led by: <b>${who ? esc(who) : "______________________"}</b></span><span>Signature: ______________________</span></div></div></div>`; }).join("");
 }
+/* v177: aik mahine ka (monthly tests) report card — sirf pehla page; term / saal ke report card mein doosra page (coordinator remarks, skill development) */
+const rcMonthly = d => !!d.from && d.from === d.to;
 function rcBackHTML(d, forPrint, range){
   const A = DB.settings, s = d.s, lines = n => Array.from({length:n}, ()=>`<div class="rc-line"></div>`).join("");
   return `
