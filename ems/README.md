@@ -1123,3 +1123,9 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - the class position stays on the front;
   - a signature line (Class Teacher · Principal / Admin · Parent) is added at the bottom.
 - Term and academic-year report cards (more than one month) still have the second page.
+
+## v178 — Bulk report cards as separate PDFs (ZIP)
+- Bulk report cards has a new **🗜 ZIP (PDF per student)** button, like fee challans. It makes a separate PDF report card for each student, all in one ZIP.
+  - Each file is named after the student, e.g. `Student Name (O1).pdf`.
+  - The folder is named after the month, shift and class.
+- It uses the same month, shift and class filters as the print. Coordinator remarks follow the "typed / blank" choice.

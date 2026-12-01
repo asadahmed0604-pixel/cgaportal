@@ -1550,7 +1550,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v177 · 1 Dec 2026";
+const BUILD = "v178 · 1 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -10444,7 +10444,7 @@ function bulkRcPreview(){
   $("brc_prev").innerHTML = Object.keys(by).length ? `<div class="tbl-wrap"><table><thead><tr><th>Class</th><th style="text-align:right">Report cards</th><th style="text-align:right">With tests</th><th style="text-align:right">Class average</th></tr></thead><tbody>
       ${Object.entries(by).map(([k,r])=>`<tr><td>${esc(k)}</td><td style="text-align:right">${r.n}</td><td style="text-align:right">${r.ex}</td><td style="text-align:right">${r.ex?Math.round(r.sum/r.ex)+"%":"—"}</td></tr>`).join("")}
     </tbody></table></div>` : `<div class="note">No report cards for this selection in ${fmtM(m)}${$("brc_onlyex").checked ? " — no tests recorded. Try unticking \"Only students with tests\"" : ""}.</div>`;
-  $("brc_print").disabled = !cards.length; $("brc_csv").disabled = !cards.length;
+  $("brc_print").disabled = !cards.length; $("brc_csv").disabled = !cards.length; if($("brc_zip")) $("brc_zip").disabled = !cards.length;
   $("brc_print").textContent = cards.length ? `🖨 ${cards.length} report cards — Print / PDF` : "🖨 Print / PDF";
 }
 function openBulkReportCards(keep){
@@ -10460,11 +10460,13 @@ function openBulkReportCards(keep){
     </div>
     <label class="chk"><input type="checkbox" id="brc_onlyex" checked onchange="bulkRcPreview()"> Only students with tests this month</label>
     <div id="brc_prev"></div>
+    <div class="sub" id="brc_prog" style="margin-top:6px"></div>
     <div class="modal-foot">
       <button class="btn-line" onclick="closeModal()">Close</button>
       <button class="btn-black" id="brc_coord" onclick="openCoordRemarks()">✍ Coordinator remarks</button>
       <button class="btn-black" id="brc_csv" onclick="bulkRcCSV()">⬇ Class result CSV</button>
       <button class="btn-black" onclick="waReportCards()">📲 WhatsApp</button>
+      <button class="btn-black" id="brc_zip" onclick="bulkRcZip()" title="A separate PDF for each student (file name = student name), all in one ZIP folder">🗜 ZIP (PDF per student)</button>
       <button class="btn-red" id="brc_print" onclick="bulkRcPrint()">🖨 Print / PDF</button>
     </div>`, true);
   if(st){ $("brc_month").value = st.m; $("brc_shift").value = st.sh; $("brc_onlyex").checked = st.onlyEx; }
@@ -10521,6 +10523,26 @@ function saveCoordRemarks(){
   if(n) save();
   toast(n ? `Coordinator remarks saved — ${n} updated` : "No changes");
   openBulkReportCards(true);
+}
+/* v178: challans ki tarah — har bache ka alag PDF report card (naam = bache ka naam), sab aik ZIP mein */
+async function bulkRcZip(){
+  const cards = bulkRcList(); if(!cards.length) return;
+  const m = $("brc_month").value, sh = $("brc_shift").value, cl = window._brcClass || "";
+  const folder = fileSafe(`Report Cards ${fmtM(m)}${sh ? " - " + sh : ""}${cl ? " - " + cl : ""}`), used = new Set(), files = [];
+  $("brc_zip").disabled = $("brc_print").disabled = true;
+  try{
+    for(let i = 0; i < cards.length; i++){
+      const d = cards[i];
+      let name = fileSafe(`${d.s.name || "Student"} (${classLabelOf(d.s)})`);
+      if(used.has(name.toLowerCase())) name = fileSafe(`${d.s.name || "Student"} (${classLabelOf(d.s)}) ${d.s.regNo || i+1}`);
+      used.add(name.toLowerCase());
+      files.push({name:`${folder}/${name}.pdf`, data: await reportCardPDF(rcForPrint(d))});
+      if(i % 5 === 4){ $("brc_prog").textContent = `${i+1} / ${cards.length} PDFs made…`; await new Promise(r=>setTimeout(r, 0)); }
+    }
+    downloadFile(folder + ".zip", makeZip(files));
+    $("brc_prog").textContent = "";
+    toast(`✓ ${files.length} report cards downloaded as separate PDFs in a ZIP`);
+  } finally { if($("brc_zip")){ $("brc_zip").disabled = false; $("brc_print").disabled = !cards.length; } }
 }
 async function bulkRcPrint(){
   await logoJpeg();
