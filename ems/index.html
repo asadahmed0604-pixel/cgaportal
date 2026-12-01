@@ -3784,7 +3784,7 @@ function waReportCards(){
   const cards = bulkRcList(), m = $("brc_month").value, A = DB.settings.name || "Cambridge Grads Academy";
   waSender(`📲 Report cards — ${fmtM(m)} (${cards.length})`, cards.map(d=>({id:d.s.id, who:d.s.name, sub:`${classLabelOf(d.s)} · ${d.pct !== null ? d.pct + "%" : d.ex.length ? "absent" : "no tests"}`, phone:parentPhone(d.s),
     text:`Dear Parent,\n${A} — Report card ${fmtM(m)}\nStudent: ${d.s.name} (${classLabelOf(d.s)})\n` +
-      (d.ex.length ? d.ex.map(e=>`• ${e.subject || e.exam}: ${e.absent ? (absZero(e) ? `Absent — 0/${e.total}` : "Absent") : `${e.obtained}/${e.total}`}`).join("\n") + (d.pct !== null ? `\nTotal: ${d.obt}/${d.tot} = ${d.pct}% (${gradeOf(d.pct)})${d.abs ? ` · absent in ${d.abs}${d.zero ? " (counted as 0)" : ""}` : ""}${d.rank ? `\nClass position: ${d.rank}/${d.rankOf}${d.pos ? ` (${posText(d.pos)})` : ""}` : ""}` : `\nAbsent in all tests`) : "No tests recorded this month") +
+      (d.ex.length ? d.ex.map(e=>`• ${e.subject || e.exam}: ${e.absent ? (absZero(e) ? `0/${e.total} (absent)` : "Absent") : `${e.obtained}/${e.total}`}`).join("\n") + (d.pct !== null ? `\nTotal: ${d.obt}/${d.tot} = ${d.pct}% (${gradeOf(d.pct)})${d.abs ? ` · absent in ${d.abs}${d.zero ? " (counted as 0)" : ""}` : ""}${d.rank ? `\nClass position: ${d.rank}/${d.rankOf}${d.pos ? ` (${posText(d.pos)})` : ""}` : ""}` : `\nAbsent in all tests`) : "No tests recorded this month") +
       `\nAttendance: ${d.att.pct}% (P ${d.att.P} · A ${d.att.A})${d.remarks && d.remarks.length ? `\nTeacher remarks: ${d.remarks.map(r=>r.note).join("; ")}` : ""}${d.coord && d.coord.note ? `\nCoordinator's remarks: ${d.coord.note}` : ""}\nThe full report card PDF is attached.`,
     pdf: async()=>({name:`${fileSafe(d.s.name)} - Report Card ${fmtM(m)}.pdf`, bytes: await reportCardPDF(d)})})), "report-cards");
 }
@@ -3830,7 +3830,8 @@ async function reportCardPDF(d){
     if(i % 2) doc.rect(x0, y, W, h, {fill:PC.soft, alpha:.7});
     const vals = [String(i+1), fmtD(e.date), e.subject || e.exam, String(e.total), String(eObt(e)), ePctT(e), eGrade(e), eResult(e)];
     cx = x0; vals.forEach((v,j)=>{
-      if(j === 6){ const [gc, gb] = GRADE_TONE[v] || [PC.muted, "#EEF1F3"]; doc.rect(cx + 3, y + 3.5*k, cols[j][1] - 8, 11.5*k, {fill:gb}); doc.text(v, cx + 3 + (cols[j][1] - 8)/2, y + 12*k, {size:8*k, bold:true, color:gc, align:"center", maxW:cols[j][1] - 10}); }
+      if(j === 6 && !v){ /* v176: absent = 0 — grade khaali */ }
+      else if(j === 6){ const [gc, gb] = GRADE_TONE[v] || [PC.muted, "#EEF1F3"]; doc.rect(cx + 3, y + 3.5*k, cols[j][1] - 8, 11.5*k, {fill:gb}); doc.text(v, cx + 3 + (cols[j][1] - 8)/2, y + 12*k, {size:8*k, bold:true, color:gc, align:"center", maxW:cols[j][1] - 10}); }
       else doc.text(v, cx + 5, y + 12*k, {size:8.5*k, bold:j===2||j===4, color: j===7 ? (e.absent ? PC.muted : eP(e)>=PASS_PCT ? PC.green : PC.red) : PC.ink, maxW:cols[j][1] - 8});
       cx += cols[j][1]; });
     cm.forEach((ln, q)=>doc.text(ln, x0 + 22 + 62 + 5, y + (22 + q*8.5)*k, {size:7*k, color:PC.muted}));
@@ -9669,11 +9670,11 @@ const absZeroShifts = () => { const v = (DB.settings||{}).absZero || "Morning"; 
 const exShiftOf = e => { const t = e.testId && exmCache().test.get(e.testId); return (t && t.shift) || (stuById(e.studentId)||{}).shift || ""; };
 const absZero = e => !!e && !!e.absent && +e.total > 0 && absZeroShifts().includes(exShiftOf(e));
 const eP = e => e.absent ? (absZero(e) ? 0 : null) : (+e.total ? Math.round((+e.obtained||0)*100/+e.total) : 0);
-const eObt = e => e.absent ? (absZero(e) ? "Absent (0)" : "Absent") : e.obtained;
+const eObt = e => e.absent ? (absZero(e) ? 0 : "Absent") : e.obtained;        // v176: absent = 0 → marks 0, grade khaali
 const ePctT = e => e.absent && !absZero(e) ? "—" : eP(e) + "%";
-const eGrade = e => e.absent ? (absZero(e) ? "U" : "Absent") : gradeOf(eP(e));
-const eResult = e => e.absent ? (absZero(e) ? "Absent = 0" : "Absent") : eP(e) >= PASS_PCT ? "Pass" : "Fail";
-const eColor = e => e.absent && !absZero(e) ? "#6B7C85" : eP(e) >= PASS_PCT ? "#0F7B3D" : "#C0392B";
+const eGrade = e => e.absent ? (absZero(e) ? "" : "Absent") : gradeOf(eP(e));
+const eResult = e => e.absent ? "Absent" : eP(e) >= PASS_PCT ? "Pass" : "Fail";
+const eColor = e => e.absent ? "#6B7C85" : eP(e) >= PASS_PCT ? "#0F7B3D" : "#C0392B";
 /* jin papers mein bacha baitha (+ v176: absent = 0 wale) — total, %, grade */
 function exSum(ex){
   const cnt = ex.filter(e=>!e.absent || absZero(e)), obt = cnt.reduce((a,e)=>a + (e.absent ? 0 : +e.obtained||0), 0), tot = cnt.reduce((a,e)=>a + (+e.total||0), 0);
@@ -10219,7 +10220,7 @@ function rcRows(ex){
 }
 /* v107: grade ka rang — A-star aur A hara, B/C teal, D/E amber, U laal, Absent grey */
 const GRADE_TONE = {"A*":["#0F7B3D","#E3F4EA"], A:["#0F7B3D","#E3F4EA"], B:["#127A79","#E0F2F1"], C:["#127A79","#E0F2F1"], D:["#A86400","#FFF1D6"], E:["#A86400","#FFF1D6"], U:["#C0392B","#FBE3E0"]};
-const gradeChip = g => { const [c, b] = GRADE_TONE[g] || ["#6B7C85","#EEF1F3"]; return `<span class="rc-g" style="color:${c};background:${b}">${esc(g)}</span>`; };
+const gradeChip = g => { if(!g) return ""; const [c, b] = GRADE_TONE[g] || ["#6B7C85","#EEF1F3"]; return `<span class="rc-g" style="color:${c};background:${b}">${esc(g)}</span>`; };
 function transcriptHTML(d, forPrint){
   const {s, ex, obt, tot, pct, att} = d;
   const A = DB.settings;

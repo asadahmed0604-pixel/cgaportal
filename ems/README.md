@@ -1108,6 +1108,7 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - the dashboard's best/weakest students;
   - the parents' app (average, class position, marks list "Absent — counted as 0");
   - the parents' chat.
+- On report cards an absent paper shows **0** marks and 0%, the **grade is left blank**, and the result column says "Absent".
 - So a student who took 2 of 5 tests is ranked on all 5. Once a make-up test is taken, the real marks replace the 0.
 - **Academic-year report.** Report Card → **📅 Academic year** (Aug–Jul) fills From/To with the whole year. The card then adds **Year at a glance**:
   - stages: tests before mid-term, mid-term exam, tests after mid-term, final exam. Exams are recognised by their name: "Mid…" and "Final"/"Annual";

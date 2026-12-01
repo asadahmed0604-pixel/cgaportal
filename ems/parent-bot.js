@@ -130,7 +130,7 @@ function tests(db, s) {
   const avg = sat.length ? Math.round(sat.reduce((a, e) => a + (e.absent ? 0 : pc(e)), 0) / sat.length) : null;
   return [
     H(`📝 ${s.name} — Last ${last.length} tests`),
-    LI(last.map((e) => `${fmtD(e.date)} · ${e.exam}${e.subject ? ` (${e.subject})` : ""}: ${e.absent ? (z(e) ? `Absent — 0/${+e.total} = 0%` : "Absent") : `${+e.obtained}/${+e.total} = ${pc(e)}%`}${e.comment ? ` — "${remarkText(e.comment, s.name, e.subject)}"` : ""}`)),
+    LI(last.map((e) => `${fmtD(e.date)} · ${e.exam}${e.subject ? ` (${e.subject})` : ""}: ${e.absent ? (z(e) ? `0/${+e.total} = 0% (absent)` : "Absent") : `${+e.obtained}/${+e.total} = ${pc(e)}%`}${e.comment ? ` — "${remarkText(e.comment, s.name, e.subject)}"` : ""}`)),
     P(avg === null ? "Absent in these tests." : `Average: ${avg}%${sat.length < last.length ? ` (absent in ${last.length - sat.length} — not counted)` : ""}`),
     ...(() => { const ps = classPosition(db, s);                         // v99: class mein position
       if (!ps) return [];
