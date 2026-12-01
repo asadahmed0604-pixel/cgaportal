@@ -1364,6 +1364,11 @@ label.chk input{width:auto}
   </div>
 
   <div class="panel staff-only" style="max-width:720px" id="holPanel"></div>
+  <div class="panel staff-only" style="max-width:560px">
+    <h3>Test absent = 0 marks</h3>
+    <p class="sub" style="margin-bottom:10px">When a student is <b>Absent</b> in a test, the paper counts as <b>0</b> in totals, percentages, report cards, the parents' app and the class position, so a student who took 2 of 5 tests is ranked on all 5. After a make-up test is taken, the real marks replace the 0.</p>
+    <div class="field"><label>Count absent as 0 for</label><select id="setAbsZero" onchange="saveAbsZero(this.value)"></select></div>
+  </div>
   <div class="panel" style="max-width:560px">
     <h3>Which File Is This?</h3>
     <p class="sub" style="margin-bottom:10px">Downloads often collect several copies. If a new feature is not visible, check the version here.</p>
@@ -1545,7 +1550,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v175 · 30 Nov 2026";
+const BUILD = "v176 · 1 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -2405,8 +2410,8 @@ function studentScores(m){
   const act = DB.students.filter(s=>activeIn(s, m, RM));
   const ex = {}, att = {}, bunk = {};
   DB.exams.forEach(e=>{ const mm = String(e.date||"").slice(0,7); if(mm < from || mm > m || !(+e.total > 0)) return;
-    if(e.absent || !examShown(e)) return;                     // v95: absent paper average mein nahi · v97: na liya hua subject bhi nahi
-    (ex[e.studentId] = ex[e.studentId] || []).push(Math.min(100, (+e.obtained||0) * 100 / +e.total)); });
+    if((e.absent && !absZero(e)) || !examShown(e)) return;     // v95: absent paper average mein nahi (v176: absent = 0 wali shift mein 0) · v97: na liya hua subject bhi nahi
+    (ex[e.studentId] = ex[e.studentId] || []).push(e.absent ? 0 : Math.min(100, (+e.obtained||0) * 100 / +e.total)); });
   Object.keys(DB.attendance||{}).forEach(d=>{ if(!d.startsWith(m)) return; const day = DB.attendance[d];
     for(const sid in day){ const k = day[sid] && day[sid].s; if(!k) continue; const r = att[sid] = att[sid] || {P:0,L:0,A:0,E:0}; if(r[k] !== undefined) r[k]++; } });
   (DB.classAtt||[]).forEach(c=>{ if(!String(c.date||"").startsWith(m) || !c.marks) return; const day = (DB.attendance||{})[c.date] || {};
@@ -3779,7 +3784,7 @@ function waReportCards(){
   const cards = bulkRcList(), m = $("brc_month").value, A = DB.settings.name || "Cambridge Grads Academy";
   waSender(`📲 Report cards — ${fmtM(m)} (${cards.length})`, cards.map(d=>({id:d.s.id, who:d.s.name, sub:`${classLabelOf(d.s)} · ${d.pct !== null ? d.pct + "%" : d.ex.length ? "absent" : "no tests"}`, phone:parentPhone(d.s),
     text:`Dear Parent,\n${A} — Report card ${fmtM(m)}\nStudent: ${d.s.name} (${classLabelOf(d.s)})\n` +
-      (d.ex.length ? d.ex.map(e=>`• ${e.subject || e.exam}: ${e.absent ? "Absent" : `${e.obtained}/${e.total}`}`).join("\n") + (d.pct !== null ? `\nTotal: ${d.obt}/${d.tot} = ${d.pct}% (${gradeOf(d.pct)})${d.abs ? ` · absent in ${d.abs}` : ""}${d.rank ? `\nClass position: ${d.rank}/${d.rankOf}${d.pos ? ` (${posText(d.pos)})` : ""}` : ""}` : `\nAbsent in all tests`) : "No tests recorded this month") +
+      (d.ex.length ? d.ex.map(e=>`• ${e.subject || e.exam}: ${e.absent ? (absZero(e) ? `Absent — 0/${e.total}` : "Absent") : `${e.obtained}/${e.total}`}`).join("\n") + (d.pct !== null ? `\nTotal: ${d.obt}/${d.tot} = ${d.pct}% (${gradeOf(d.pct)})${d.abs ? ` · absent in ${d.abs}${d.zero ? " (counted as 0)" : ""}` : ""}${d.rank ? `\nClass position: ${d.rank}/${d.rankOf}${d.pos ? ` (${posText(d.pos)})` : ""}` : ""}` : `\nAbsent in all tests`) : "No tests recorded this month") +
       `\nAttendance: ${d.att.pct}% (P ${d.att.P} · A ${d.att.A})${d.remarks && d.remarks.length ? `\nTeacher remarks: ${d.remarks.map(r=>r.note).join("; ")}` : ""}${d.coord && d.coord.note ? `\nCoordinator's remarks: ${d.coord.note}` : ""}\nThe full report card PDF is attached.`,
     pdf: async()=>({name:`${fileSafe(d.s.name)} - Report Card ${fmtM(m)}.pdf`, bytes: await reportCardPDF(d)})})), "report-cards");
 }
@@ -3833,7 +3838,7 @@ async function reportCardPDF(d){
   });
   if(!rows.length){ doc.text("No tests recorded in this period", x0 + W/2, y + 16, {size:9, color:PC.muted, align:"center"}); y += 34; }
   more(38);
-  if(rows.length){ doc.rect(x0, y, W, 20, {fill:PC.head, alpha:.9}); doc.line(x0, y, x0 + W, y, {color:PC.teal, lw:1.4}); doc.text(d.pct === null ? `Overall: absent in all ${d.ex.length} tests` : `Overall (${d.sat} tests${d.abs ? `, absent in ${d.abs}` : ""}): ${d.obt} / ${d.tot} = ${d.pct}%  ·  Grade ${gradeOf(d.pct)}${d.classAvg ? `  ·  Class avg ${d.classAvg}%` : ""}`, x0 + 10, y + 13.5, {size:9, bold:true, color:PC.ink, maxW:W - 20}); y += 30; }
+  if(rows.length){ doc.rect(x0, y, W, 20, {fill:PC.head, alpha:.9}); doc.line(x0, y, x0 + W, y, {color:PC.teal, lw:1.4}); doc.text(d.pct === null ? `Overall: absent in all ${d.ex.length} tests` : `Overall (${d.sat} tests${absTxt(d)}): ${d.obt} / ${d.tot} = ${d.pct}%  ·  Grade ${gradeOf(d.pct)}${d.classAvg ? `  ·  Class avg ${d.classAvg}%` : ""}`, x0 + 10, y + 13.5, {size:9, bold:true, color:PC.ink, maxW:W - 20}); y += 30; }
   doc.text(GRADE_KEY.replace(/–/g, "-"), x0, y - 4, {size:7, color:PC.muted, maxW:W});
   const foot = (left, right)=>{ doc.rect(x0, PDF_H - 34, W, 1.6, {fill:PC.teal});
     doc.text(left, x0, PDF_H - 22, {size:7, color:PC.muted}); doc.text(right, x0 + W, PDF_H - 22, {size:7, color:PC.muted, align:"right"}); };
@@ -9656,18 +9661,25 @@ function caOpen(id){
 const PASS_PCT = 40;
 const GRADE_KEY = "Grading: A* 90%+ · A 80–89 · B 66–79 · C 56–65 · D 50–55 · E 40–49 · U below 40";
 function gradeOf(p){ p = Math.round(+p || 0); return p>=90?"A*":p>=80?"A":p>=66?"B":p>=56?"C":p>=50?"D":p>=40?"E":"U"; }
-/* v95: absent bacha — grade / % / Pass-Fail nahi, sirf "Absent"; total aur percentage mein woh paper gina hi nahi jata */
-const eP = e => e.absent ? null : (+e.total ? Math.round((+e.obtained||0)*100/+e.total) : 0);
-const eObt = e => e.absent ? "Absent" : e.obtained;
-const ePctT = e => e.absent ? "—" : eP(e) + "%";
-const eGrade = e => e.absent ? "Absent" : gradeOf(eP(e));
-const eResult = e => e.absent ? "Absent" : eP(e) >= PASS_PCT ? "Pass" : "Fail";
-const eColor = e => e.absent ? "#6B7C85" : eP(e) >= PASS_PCT ? "#0F7B3D" : "#C0392B";
-/* sirf jin papers mein bacha baitha — total, %, grade */
+/* v95: absent bacha — grade / % / Pass-Fail nahi, sirf "Absent"; total aur percentage mein woh paper gina hi nahi jata.
+   v176: Settings → "Absent in a test = 0" (default Morning): us shift mein absent paper 0 marks ke saath total mein ginta hai —
+   5 mein se 2 test diye to position 2 nahi, 5 papers par. Make-up de diya to asal marks. */
+const ABS_ZERO_OPT = {Morning:"Morning only", Both:"Morning + Evening", Off:"Off — absent papers are left out"};
+const absZeroShifts = () => { const v = (DB.settings||{}).absZero || "Morning"; return v === "Off" ? [] : v === "Both" ? ["Morning","Evening","Online"] : ["Morning"]; };
+const exShiftOf = e => { const t = e.testId && exmCache().test.get(e.testId); return (t && t.shift) || (stuById(e.studentId)||{}).shift || ""; };
+const absZero = e => !!e && !!e.absent && +e.total > 0 && absZeroShifts().includes(exShiftOf(e));
+const eP = e => e.absent ? (absZero(e) ? 0 : null) : (+e.total ? Math.round((+e.obtained||0)*100/+e.total) : 0);
+const eObt = e => e.absent ? (absZero(e) ? "Absent (0)" : "Absent") : e.obtained;
+const ePctT = e => e.absent && !absZero(e) ? "—" : eP(e) + "%";
+const eGrade = e => e.absent ? (absZero(e) ? "U" : "Absent") : gradeOf(eP(e));
+const eResult = e => e.absent ? (absZero(e) ? "Absent = 0" : "Absent") : eP(e) >= PASS_PCT ? "Pass" : "Fail";
+const eColor = e => e.absent && !absZero(e) ? "#6B7C85" : eP(e) >= PASS_PCT ? "#0F7B3D" : "#C0392B";
+/* jin papers mein bacha baitha (+ v176: absent = 0 wale) — total, %, grade */
 function exSum(ex){
-  const sat = ex.filter(e=>!e.absent), obt = sat.reduce((a,e)=>a + (+e.obtained||0), 0), tot = sat.reduce((a,e)=>a + (+e.total||0), 0);
-  return {sat:sat.length, abs:ex.length - sat.length, obt, tot, pct: tot ? Math.round(obt*100/tot) : null};
+  const cnt = ex.filter(e=>!e.absent || absZero(e)), obt = cnt.reduce((a,e)=>a + (e.absent ? 0 : +e.obtained||0), 0), tot = cnt.reduce((a,e)=>a + (+e.total||0), 0);
+  return {sat:cnt.length, abs:ex.filter(e=>e.absent).length, zero:ex.filter(absZero).length, obt, tot, pct: tot ? Math.round(obt*100/tot) : null};
 }
+const absTxt = d => d.abs ? `, absent in ${d.abs}${d.zero ? (d.zero === d.abs ? " — counted as 0" : ` (${d.zero} counted as 0)`) : ""}` : "";
 
 /* ================= CLASS RESULT (course + shift wise) ================= */
 function openClassResult(){
@@ -9691,7 +9703,7 @@ function classResultData(){
   const rows = stus.map(s=>{
     const ex = DB.exams.filter(e=>e.studentId===s.id && examShown(e) && (!m||e.date.startsWith(m)));
     const x = exSum(ex);                                       // v95: absent papers total mein nahi
-    return {s, n:x.sat, abs:x.abs, obt:x.obt, tot:x.tot, pct:x.pct};
+    return {s, n:x.sat - x.zero, abs:x.abs, zero:x.zero, obt:x.obt, tot:x.tot, pct:x.pct};
   }).sort((a,b)=>(b.pct??-1)-(a.pct??-1));
   rows.forEach((r,i)=>r.pos = r.pct===null? "—" : i+1);
   return {c, sh, m, rows};
@@ -9703,7 +9715,7 @@ function classResultTable(rows){
       `<tr><td>—</td><td>${esc(r.s.regNo)}</td><td>${esc(r.s.name)}</td><td colspan="6" class="empty">${r.abs ? `Absent (${r.abs} test${r.abs>1?"s":""})` : "No exams"}</td></tr>`:
       `<tr>
         <td><b>${r.pos}</b></td><td>${esc(r.s.regNo)}</td><td><b>${esc(r.s.name)}</b></td>
-        <td>${r.n}${r.abs ? ` <span class="sub">(+${r.abs} absent)</span>` : ""}</td><td><b>${r.obt}</b></td><td>${r.tot}</td><td><b>${r.pct}%</b></td>
+        <td>${r.n}${r.abs ? ` <span class="sub">(+${r.abs} absent${r.zero ? " = 0" : ""})</span>` : ""}</td><td><b>${r.obt}</b></td><td>${r.tot}</td><td><b>${r.pct}%</b></td>
         <td><b>${gradeOf(r.pct)}</b></td>
         <td><span class="badge ${r.pct>=PASS_PCT?"b-paid":"b-unpaid"}">${r.pct>=PASS_PCT?"Pass":"Fail"}</span></td>
       </tr>`).join("") : `<tr><td colspan="9" class="empty">No students in this class/shift</td></tr>`}</tbody>
@@ -9729,7 +9741,7 @@ function printClassResult(){
           <td style="border:1px solid #999;padding:5px 7px">${esc(r.s.regNo)}</td>
           <td style="border:1px solid #999;padding:5px 7px"><b>${esc(r.s.name)}</b></td>
           ${r.pct===null? `<td colspan="6" style="border:1px solid #999;padding:5px 7px;color:#777">${r.abs ? "Absent" : "No exams"}</td>`:
-          `<td style="border:1px solid #999;padding:5px 7px;text-align:center">${r.n}</td>
+          `<td style="border:1px solid #999;padding:5px 7px;text-align:center">${r.n}${r.abs ? ` (+${r.abs} abs${r.zero ? " = 0" : ""})` : ""}</td>
           <td style="border:1px solid #999;padding:5px 7px;text-align:center"><b>${r.obt}</b></td>
           <td style="border:1px solid #999;padding:5px 7px;text-align:center">${r.tot}</td>
           <td style="border:1px solid #999;padding:5px 7px;text-align:center"><b>${r.pct}%</b></td>
@@ -9754,9 +9766,10 @@ function openReportCard(preId){
       <div class="field" style="flex:1"><label>Student</label><select id="rc_stu" onchange="renderReportCard()">${stus.map(s=>`<option value="${s.id}" ${s.id===preId?"selected":""}>${esc(s.name)} (${esc(s.regNo)}) — ${esc(s.course)}</option>`).join("")}</select></div>
       <div class="field"><label>From Month</label><input type="month" id="rc_from" onchange="renderReportCard()"></div>
       <div class="field"><label>To Month</label><input type="month" id="rc_to" value="${thisMonth()}" onchange="renderReportCard()"></div>
+      <div class="field"><label>📅 Academic year</label><select id="rc_year" onchange="rcPickYear(this.value)"><option value="">— pick —</option>${acadYears().map(y=>`<option value="${y}">${y} (Aug–Jul)</option>`).join("")}</select></div>
       ${rcHandPick()}
     </div>
-    <div class="sub" style="margin-bottom:10px">Leave From/To blank to include all exams · For a one-month report select the same month in both</div>
+    <div class="sub" style="margin-bottom:10px">Leave From/To blank to include all exams · For a one-month report select the same month in both · <b>Academic year</b> = whole-year report: tests, mid-term, later tests and final, with the year's class position</div>
     <div id="rcBody"></div>
     <div class="modal-foot">
       <button class="btn-line" onclick="closeModal()">Close</button>
@@ -9777,7 +9790,9 @@ function reportCardData(){
   const x = exSum(ex);
   const att = attSummary(sid, s.doj);
   const remarks = (s.remarks||[]).filter(r=>r.parentVisible!==false && (!from || String(r.d).slice(0,7) >= from) && (!to || String(r.d).slice(0,7) <= to));
-  return {s, ex, obt:x.obt, tot:x.tot, pct:x.pct, sat:x.sat, abs:x.abs, att, from, to, remarks, coord: coordRemark(s, from, to), skills: skillBlocks(s, from, to)};
+  const year = rcYear(s, ex, from, to);
+  return {s, ex, obt:x.obt, tot:x.tot, pct:x.pct, sat:x.sat, abs:x.abs, zero:x.zero, att, from, to, remarks, coord: coordRemark(s, from, to), skills: skillBlocks(s, from, to), year,
+    ...(year && year.rank ? {rank:year.rank, rankOf:year.of, classAvg:year.classAvg} : {})};
 }
 /* ================= v143: SYLLABUS TRACKER =================
    DB.syllabus = [{id, tid, tname, shift, course, subject, year, planFiles:[], targets:{"YYYY-MM":{text, files}}, topics:[{id, t, m, s:"done"|"part"|"not"|"", d, c}]}]
@@ -10235,16 +10250,17 @@ function transcriptHTML(d, forPrint){
       </div>
     </div>
     <div class="rc-sum">
-      <div><small>Tests</small><b>${ex.length}</b>${d.abs ? `<span style="display:block;font-size:.66rem;color:#6B7C85">absent in ${d.abs}</span>` : ""}</div>
+      <div><small>Tests</small><b>${ex.length}</b>${d.abs ? `<span style="display:block;font-size:.66rem;color:#6B7C85">absent in ${d.abs}${d.zero ? " (= 0)" : ""}</span>` : ""}</div>
       <div><small>Marks</small><b>${pct !== null ? `${obt} / ${tot}` : "—"}</b></div>
       <div class="hl"><small>Percentage · Grade</small><b>${pct !== null ? pct+"% · "+gradeOf(pct) : ex.length ? "Absent" : "—"}</b>${pct !== null ? `<span style="display:block;font-size:.66rem">${pct>=PASS_PCT ? "PASS" : "FAIL"}</span>` : ""}</div>
       <div><small>${d.rank ? "Class position" : "Result"}</small><b>${d.rank ? `${d.rank} / ${d.rankOf}` : pct !== null ? (pct>=PASS_PCT ? "PASS" : "FAIL") : ex.length ? "ABSENT" : "—"}</b>${d.rank ? `<span style="display:block;font-size:.66rem;color:#6B7C85">Class avg ${d.classAvg}%</span>` : ""}</div>
     </div>
-    <div class="rc-sec">Academic performance</div>
+    ${rcYearHTML(d)}
+    <div class="rc-sec">Academic performance${d.year ? " — every test & exam of the period" : ""}</div>
     <table class="rc-tbl">
       <thead><tr>${["#","Date","Subject / Test","Total","Obtained","%","Grade","Result"].map(h=>`<th>${h}</th>`).join("")}</tr></thead>
       <tbody>${ex.length ? rows : `<tr><td colspan="8" style="padding:14px;color:#777">No exam records in this period</td></tr>`}</tbody>
-      ${ex.length ? (pct !== null ? `<tfoot><tr><td colspan="3" style="text-align:right">Overall (${d.sat} tests${d.abs ? `, absent in ${d.abs}` : ""})</td><td>${tot}</td><td>${obt}</td><td>${pct}%</td><td>${gradeChip(gradeOf(pct))}</td>
+      ${ex.length ? (pct !== null ? `<tfoot><tr><td colspan="3" style="text-align:right">Overall (${d.sat} tests${absTxt(d)})</td><td>${tot}</td><td>${obt}</td><td>${pct}%</td><td>${gradeChip(gradeOf(pct))}</td>
         <td style="color:${pct>=PASS_PCT?"#0F7B3D":"#C0392B"}">${pct>=PASS_PCT?"PASS":"FAIL"}</td></tr></tfoot>`
         : `<tfoot><tr><td colspan="8" style="text-align:center">Absent in all tests</td></tr></tfoot>`) : ""}
     </table>
@@ -10258,6 +10274,7 @@ function transcriptHTML(d, forPrint){
 /* v117: abhi (PTM) report card par sirf khaali "Skill Development Progress" box — hath se bharne ke liye.
    Admin Skill Development page se "From the system" kare to report card par system ki progress. Parents app mein hamesha dikhti hai. */
 const skillMode = () => DB.settings.skillOnCard === "system" ? "system" : "blank";
+function saveAbsZero(v){ DB.settings.absZero = ABS_ZERO_OPT[v] ? v : "Morning"; save(); toast("Absent = 0: " + ABS_ZERO_OPT[DB.settings.absZero]); }
 function setSkillMode(v){ DB.settings.skillOnCard = v === "system" ? "system" : "blank"; save();
   toast(v === "system" ? "Report cards now print the skill ratings from the system" : "Report cards print a blank Skill Development box (handwritten)"); renderSkillDev(); }
 /* v116: report card ke peeche — bache ke skill group(s) ki progress (sirf Morning) */
@@ -10365,7 +10382,7 @@ function reportCardFor(sid, from, to){
     return !(from && m < from) && !(to && m > to); }).sort((a,b)=>a.date.localeCompare(b.date));
   const x = exSum(ex);
   const remarks = (s.remarks||[]).filter(r=>r.parentVisible!==false && (!from || String(r.d).slice(0,7) >= from) && (!to || String(r.d).slice(0,7) <= to));
-  return {s, ex, obt:x.obt, tot:x.tot, pct:x.pct, sat:x.sat, abs:x.abs, att: attInRange(sid, from, to), from, to, remarks, coord: coordRemark(s, from, to), skills: skillBlocks(s, from, to)};
+  return {s, ex, obt:x.obt, tot:x.tot, pct:x.pct, sat:x.sat, abs:x.abs, zero:x.zero, att: attInRange(sid, from, to), from, to, remarks, coord: coordRemark(s, from, to), skills: skillBlocks(s, from, to)};
 }
 /* v100: class position — 4 cheezon ka score (student-report.js ka posParts bilkul yehi): marks 60 · homework waqt par 15
    · behaviour & discipline 10 · attendance & punctuality 15. Jo na ho us ka weight baqi mein bant jata hai. */
@@ -10531,6 +10548,52 @@ function bulkRcCSV(){
 }
 
 const rcForPrint = d => rcHand() ? {...d, coord:null} : d;   // v112
+/* ================= v176: ACADEMIC YEAR REPORT =================
+   Report card mein From/To ek se zyada mahine → "Year at a glance": tests (mid-term se pehle) · Mid-term · tests (baad mein) · Final,
+   subject-wise %, aur class position (sirf marks %, absent = 0 ke saath) — class + shift ke un bachon mein jin ke is period mein papers hain. */
+const acadYears = () => { const now = syYearNow(), y0 = +now.slice(0,4), out = [];
+  for(let y = y0; y >= y0 - 3; y--) out.push(`${y}-${String((y + 1) % 100).padStart(2,"0")}`); return out; };
+function rcPickYear(yr){
+  if(!yr) return; const M = syMonths(yr); $("rc_from").value = M[0]; $("rc_to").value = M[11] > thisMonth() ? thisMonth() : M[11]; renderReportCard();
+}
+function rcStage(e, cuts){
+  const t = e.testId && exmCache().test.get(e.testId), nm = String((t && (t.examName || (t.examId ? t.name : ""))) || "");
+  if(t && t.examId){ if(/mid/i.test(nm)) return "Mid-term exam"; if(/final|annual/i.test(nm)) return "Final exam"; return nm ? "Exam: " + nm.replace(/\s*[—-].*$/, "") : "Exam"; }
+  const d = String(e.date||"");
+  if(cuts.mid && d < cuts.mid) return "Tests before mid-term";
+  if(cuts.fin && d > cuts.fin) return "Tests after final";
+  if(cuts.mid) return "Tests after mid-term";
+  return "Class tests";
+}
+function rcYear(s, ex, from, to){
+  if(!from || !to || from === to || !ex.length) return null;
+  const st = exmCache(), stage = {}, sub = {};
+  let mid = "", fin = "";
+  ex.forEach(e=>{ const t = e.testId && st.test.get(e.testId); const nm = String((t && (t.examName || t.name)) || ""); if(!(t && t.examId)) return;
+    if(/mid/i.test(nm) && (!mid || e.date < mid)) mid = e.date; if(/final|annual/i.test(nm) && (!fin || e.date < fin)) fin = e.date; });
+  const ORDER = ["Class tests", "Tests before mid-term", "Mid-term exam", "Tests after mid-term", "Final exam", "Tests after final"];
+  ex.forEach(e=>{ const k = rcStage(e, {mid, fin}); (stage[k] = stage[k] || []).push(e); (sub[e.subject || "General"] = sub[e.subject || "General"] || []).push(e); });
+  const row = (k, L) => ({k, n:L.length, ...exSum(L)});
+  const stages = Object.entries(stage).map(([k, L])=>row(k, L)).sort((a,b)=>{ const ia = ORDER.indexOf(a.k), ib = ORDER.indexOf(b.k); return (ia < 0 ? 2.5 : ia) - (ib < 0 ? 2.5 : ib) || a.k.localeCompare(b.k); });
+  const subjects = Object.entries(sub).map(([k, L])=>row(k, L)).sort((a,b)=>a.k.localeCompare(b.k));
+  /* class position — saal bhar ke marks % par */
+  const me = exSum(ex).pct, peers = DB.students.filter(x=>x.status !== "Left").map(x=>stuAt(x, monthEnd(to))).filter(x=>x.shift === s.shift && x.course === s.course);
+  const L = peers.map(x=>{ const E = DB.exams.filter(e=>e.studentId===x.id && examShown(e) && (m=>m >= from && m <= to)(rcMonthOf(e))); return {id:x.id, pct:exSum(E).pct}; }).filter(r=>r.pct !== null).sort((a,b)=>b.pct - a.pct);
+  L.forEach((r,i)=>{ r.rank = i && L[i-1].pct === r.pct ? L[i-1].rank : i + 1; });
+  const mine = L.find(r=>r.id === s.id);
+  return {stages, subjects, rank: mine && me !== null ? mine.rank : null, of: L.length, classAvg: L.length ? Math.round(L.reduce((a,r)=>a + r.pct, 0)/L.length) : null};
+}
+function rcYearHTML(d){
+  const Y = d.year; if(!Y) return "";
+  const cell = r => r.pct === null ? `<td colspan="2">Absent</td>` : `<td>${r.obt} / ${r.tot}</td><td><b>${r.pct}%</b> ${gradeChip(gradeOf(r.pct))}</td>`;
+  return `<div class="rc-sec">📅 Year at a glance${Y.rank ? ` — class position <b>${Y.rank} / ${Y.of}</b>${Y.classAvg !== null ? ` · class average ${Y.classAvg}%` : ""}` : ""}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
+    <table class="rc-tbl"><thead><tr><th>Stage</th><th>Papers</th><th>Marks</th><th>%</th></tr></thead><tbody>
+      ${Y.stages.map(r=>`<tr><td style="text-align:left"><b>${esc(r.k)}</b></td><td>${r.n}${r.abs ? `<br><span style="font-size:.66rem;color:#6B7C85">${r.abs} absent${r.zero ? " = 0" : ""}</span>` : ""}</td>${cell(r)}</tr>`).join("")}</tbody></table>
+    <table class="rc-tbl"><thead><tr><th>Subject</th><th>Papers</th><th>Marks</th><th>%</th></tr></thead><tbody>
+      ${Y.subjects.map(r=>`<tr><td style="text-align:left"><b>${esc(r.k)}</b></td><td>${r.n}${r.abs ? `<br><span style="font-size:.66rem;color:#6B7C85">${r.abs} absent${r.zero ? " = 0" : ""}</span>` : ""}</td>${cell(r)}</tr>`).join("")}</tbody></table></div>
+    ${d.zero ? `<div style="font-size:.66rem;color:#6B7C85;margin-bottom:4px">Absent papers count as 0 marks in totals, percentages and the class position.</div>` : ""}`;
+}
 function renderReportCard(){ $("rcBody").innerHTML = transcriptHTML(rcForPrint(reportCardData()), false); }
 async function printReportCard(){ await logoJpeg(); $("challanPrint").innerHTML = transcriptHTML(rcForPrint(reportCardData()), true); printWhenReady(); }
 
@@ -13626,6 +13689,7 @@ function disableAdmin(){
 }
 function loadSettings(){
   renderHolidays();
+  if($("setAbsZero")) $("setAbsZero").innerHTML = Object.entries(ABS_ZERO_OPT).map(([k,v])=>`<option value="${k}" ${(DB.settings.absZero||"Morning")===k?"selected":""}>${v}</option>`).join("");
   renderLogins();
   $("setName").value = DB.settings.name||"";
   $("setAddr").value = DB.settings.addr||"";

@@ -1096,3 +1096,22 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - list this month's students first.
 - A count line shows "n students this month · n previous".
 - "This month" follows the same rule as attendance: `activeIn(student, thisMonth)` and not frozen.
+
+## v176 — Absent = 0 and the academic-year report
+- **Absent in a test counts as 0.** Settings → *Test absent = 0 marks* offers three choices:
+  - Morning only (default);
+  - Morning + Evening;
+  - Off.
+- With the rule on, an absent paper is added to the total with 0 marks in:
+  - totals, %, grade and pass/fail on report cards (screen, PDF and WhatsApp text);
+  - Class Result;
+  - the dashboard's best/weakest students;
+  - the parents' app (average, class position, marks list "Absent — counted as 0");
+  - the parents' chat.
+- So a student who took 2 of 5 tests is ranked on all 5. Once a make-up test is taken, the real marks replace the 0.
+- **Academic-year report.** Report Card → **📅 Academic year** (Aug–Jul) fills From/To with the whole year. The card then adds **Year at a glance**:
+  - stages: tests before mid-term, mid-term exam, tests after mid-term, final exam. Exams are recognised by their name: "Mid…" and "Final"/"Annual";
+  - subject-wise totals and %;
+  - the **year's class position**, based on marks % (absent = 0) among the class and shift.
+  - Every paper of the year is still listed below.
+- The student / parents app shows an **Academic year 2026-27** tile with the year %.
