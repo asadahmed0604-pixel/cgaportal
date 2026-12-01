@@ -28,7 +28,7 @@ function childrenOf(db, key) {
     s.status !== "Left" && [s.fatherPhone, s.motherPhone, s.phone].some((p) => phoneKeys(p).includes(key)));
 }
 
-const { takesSubj, classPosition, resultsHold } = require("./student-report");
+const { takesSubj, classPosition, resultsHold, absZero } = require("./student-report");
 const { remarkText } = require("./remarks");   // v110: chhote remarks → tafseeli     // v97: Morning — na liya hua subject
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -125,11 +125,12 @@ function tests(db, s) {
   const ex = (db.exams || []).filter((e) => e.studentId === s.id && takesSubj(s, e.subject)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
   if (!ex.length) return [H(`📝 ${s.name} — Test Results`), P("No test results recorded yet.")];
   const pc = (e) => (+e.total ? Math.round(+e.obtained * 100 / +e.total) : 0);
-  const last = ex.slice(0, 6), sat = last.filter((e) => !e.absent);     // v95: absent test average mein nahi
-  const avg = sat.length ? Math.round(sat.reduce((a, e) => a + pc(e), 0) / sat.length) : null;
+  const z = (e) => absZero(db, e);                                       // v176: absent = 0 (Settings)
+  const last = ex.slice(0, 6), sat = last.filter((e) => !e.absent || z(e));     // v95: absent test average mein nahi
+  const avg = sat.length ? Math.round(sat.reduce((a, e) => a + (e.absent ? 0 : pc(e)), 0) / sat.length) : null;
   return [
     H(`📝 ${s.name} — Last ${last.length} tests`),
-    LI(last.map((e) => `${fmtD(e.date)} · ${e.exam}${e.subject ? ` (${e.subject})` : ""}: ${e.absent ? "Absent" : `${+e.obtained}/${+e.total} = ${pc(e)}%`}${e.comment ? ` — "${remarkText(e.comment, s.name, e.subject)}"` : ""}`)),
+    LI(last.map((e) => `${fmtD(e.date)} · ${e.exam}${e.subject ? ` (${e.subject})` : ""}: ${e.absent ? (z(e) ? `0/${+e.total} = 0% (absent)` : "Absent") : `${+e.obtained}/${+e.total} = ${pc(e)}%`}${e.comment ? ` — "${remarkText(e.comment, s.name, e.subject)}"` : ""}`)),
     P(avg === null ? "Absent in these tests." : `Average: ${avg}%${sat.length < last.length ? ` (absent in ${last.length - sat.length} — not counted)` : ""}`),
     ...(() => { const ps = classPosition(db, s);                         // v99: class mein position
       if (!ps) return [];

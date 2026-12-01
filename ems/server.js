@@ -370,7 +370,7 @@ function teacherView(d, tid) {
     concerns: (d.concerns || []).filter((c) => c && c.assignTo === tid),                                // v134: sirf is teacher ko assign kiye hue                                                                                  // v116
     skillDev: (d.skillDev || []).filter((x) => x && grps.some((g) => g.id === x.groupId)),
     classCosts: {}, parentAccess: [], studentAccess: [], parentMsgs: [], audits: (d.audits || []).filter((a) => a.teacherId === tid), counters: d.counters || {},
-    settings: { name: s.name, addr: s.addr, phone: s.phone, logo: s.logo, latePolicy: s.latePolicy },
+    settings: { name: s.name, addr: s.addr, phone: s.phone, logo: s.logo, latePolicy: s.latePolicy, absZero: s.absZero },
   };
 }
 /* Teacher ke save se sirf us ke apne hisse badalte hain — baaki sab server wala hi rehta hai */

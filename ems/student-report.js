@@ -81,9 +81,18 @@ function rcMonthOf(db, e) {
   const t = e.testId && c.test.get(e.testId);
   return (t && ((t.examId && c.month[t.examId]) || String(t.date || "").slice(0, 7))) || String(e.date || "").slice(0, 7);
 }
+/* v176: Settings → absent = 0 (default Morning): us shift ka absent paper 0 marks ke saath ginta hai */
+function absZero(db, e) {
+  if (!e || !e.absent || !(+e.total > 0)) return false;
+  const v = (db.settings || {}).absZero || "Morning"; if (v === "Off") return false;
+  rcMonthOf(db, e);                                       // cache bharo
+  const t = e.testId && exmCache.get(db).test.get(e.testId), sh = (t && t.shift) || ((db.students || []).find((x) => x.id === e.studentId) || {}).shift || "";
+  return v === "Both" ? true : sh === "Morning";
+}
+const counts = (db, e) => !e.absent || absZero(db, e);
 function posParts(db, st, month) {
-  const L = (db.exams || []).filter((e) => e.studentId === st.id && +e.total > 0 && !e.absent && takesSubj(st, e.subject) && rcMonthOf(db, e) === month);
-  const tot = L.reduce((a, e) => a + +e.total, 0), obt = L.reduce((a, e) => a + (+e.obtained || 0), 0);
+  const L = (db.exams || []).filter((e) => e.studentId === st.id && +e.total > 0 && counts(db, e) && takesSubj(st, e.subject) && rcMonthOf(db, e) === month);
+  const tot = L.reduce((a, e) => a + +e.total, 0), obt = L.reduce((a, e) => a + (e.absent ? 0 : +e.obtained || 0), 0);
   const marks = tot ? Math.round((obt * 100) / tot) : null;
   if (marks === null) return null;
   const today = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
@@ -104,7 +113,7 @@ function posParts(db, st, month) {
   return { ...parts, score: Math.round((sum / w) * 10) / 10 };
 }
 function classPosition(db, st) {
-  const months = [...new Set((db.exams || []).filter((e) => e.studentId === st.id && +e.total > 0 && !e.absent && takesSubj(st, e.subject))
+  const months = [...new Set((db.exams || []).filter((e) => e.studentId === st.id && +e.total > 0 && counts(db, e) && takesSubj(st, e.subject))
     .map((e) => rcMonthOf(db, e)).filter(Boolean))].sort();
   const month = months.pop(); if (!month) return null;
   const rows = (db.students || []).filter((s) => s.shift === st.shift && s.course === st.course && s.status !== "Left")
@@ -149,9 +158,9 @@ function studentReport(db, st, today) {
   const exams = (db.exams || []).filter((e) => e.studentId === st.id && +e.total > 0 && takesSubj(st, e.subject))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
   /* v95: absent = koi % / grade nahi; average mein gina nahi jata */
-  const p = (e) => (e.absent ? null : Math.round((+e.obtained * 100) / +e.total));
+  const p = (e) => (e.absent ? (absZero(db, e) ? 0 : null) : Math.round((+e.obtained * 100) / +e.total));
   const bySub = {};
-  exams.forEach((e) => { const k = e.subject || "General"; if (!e.absent) (bySub[k] = bySub[k] || []).push(p(e)); });
+  exams.forEach((e) => { const k = e.subject || "General"; if (counts(db, e)) (bySub[k] = bySub[k] || []).push(p(e)); });
   const avg = (l) => (l.length ? Math.round(l.reduce((a, x) => a + x, 0) / l.length) : null);
 
   const hold = resultsHold(db, st);                    // v103: PTM tak results band
@@ -169,10 +178,13 @@ function studentReport(db, st, today) {
     },
     classes, todayClasses: todays,
     marks: hold ? { hold, list: [], position: null, average: null, count: 0, bySubject: [] } : {
-      list: exams.slice(0, 25).map((e) => ({ date: e.date, exam: e.exam || "Test", subject: e.subject || "", obtained: e.absent ? null : +e.obtained, total: +e.total,
-        pct: p(e), absent: !!e.absent, comment: remarkText(e.comment, st.name, e.subject), by: e.byName || "" })),
+      list: exams.slice(0, 25).map((e) => ({ date: e.date, exam: e.exam || "Test", subject: e.subject || "", obtained: e.absent ? (absZero(db, e) ? 0 : null) : +e.obtained, total: +e.total,
+        pct: p(e), absent: !!e.absent, zero: absZero(db, e), comment: remarkText(e.comment, st.name, e.subject), by: e.byName || "" })),
       position: classPosition(db, st),           // v99
-      average: avg(exams.filter((e) => !e.absent).slice(0, 10).map(p)), count: exams.filter((e) => !e.absent).length,
+      average: avg(exams.filter((e) => counts(db, e)).slice(0, 10).map(p)), count: exams.filter((e) => counts(db, e)).length,
+      year: (() => { const now = today, y0 = +now.slice(0, 4) - (+now.slice(5, 7) >= 8 ? 0 : 1), from = `${y0}-08`, to = `${y0 + 1}-07`;   // v176: academic year (Aug–Jul)
+        const L = exams.filter((e) => counts(db, e) && rcMonthOf(db, e) >= from && rcMonthOf(db, e) <= to), tot = L.reduce((a, e) => a + +e.total, 0);
+        return tot ? { label: `${y0}-${String((y0 + 1) % 100).padStart(2, "0")}`, pct: Math.round((L.reduce((a, e) => a + (e.absent ? 0 : +e.obtained || 0), 0) * 100) / tot), n: L.length, zero: L.filter((e) => e.absent).length } : null; })(),
       bySubject: Object.entries(bySub).map(([k, l]) => ({ subject: k, avg: avg(l), n: l.length, last: l[0] })).sort((a, b) => a.subject.localeCompare(b.subject)),
     },
     /* v69: homework — subject wala sirf us subject ke bachon ko */
@@ -221,4 +233,5 @@ function studentReport(db, st, today) {
 }
 
 module.exports = {
+  absZero,
   HW_QUALITY, studentReport, classesFor, homeworkOf, takesSubj, classPosition, resultsHold };
