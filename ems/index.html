@@ -1020,7 +1020,7 @@ label.chk input{width:auto}
 
 <section class="page" id="page-classatt">
   <div class="page-head">
-    <div><h2>Class Attendance — Evening</h2><div class="sub">Teachers mark attendance for their class / subject. A student who is Present in the main (gate) attendance but Absent in class has <b>bunked the class</b> — this shows up automatically as a remark in the parents chatbot.</div></div>
+    <div><h2>Class Attendance — Morning &amp; Evening</h2><div class="sub">Teachers mark attendance for their class / subject. A student who is Present in the main (gate) attendance but Absent in class has <b>bunked the class</b> — this shows up automatically as a remark in the parents chatbot.</div></div>
   </div>
   <div class="panel">
     <div class="toolbar">
@@ -1550,7 +1550,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v179 · 4 Dec 2026";
+const BUILD = "v180 · 4 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -8862,6 +8862,21 @@ function eveTestStatus(m){
 }
 /* v179: syllabus tracker KPI — (1) is mahine ka target har tracker mein likha hai (class + subject ka tracker na ho to 0),
    (2) coverage: is mahine tak plan kiye topics mein se kitne covered (✓ = 1, ◐ = ½) — sab trackers ki average */
+/* v180: class attendance — timetable ki har class (Morning + Evening, aaj se pehle tak) jo li gayi / unmarked hai, us ki class attendance
+   isi teacher ne lagayi? (Classes Taken mein "not taken" / cancelled, teacher ki apni absent / leave wali shift, aur public holiday nahi gine jate) */
+function caKpiList(tid, m){
+  const o = classLogMonth(m, tid).find(x=>x.tid === tid); if(!o) return [];
+  const t0 = todayStr();
+  return o.list.filter(x=>!x.skill && x.d < t0 && !(x.rec && (x.rec.s === "N" || x.rec.s === "C"))
+      && !empRecs((DB.empAttendance||{})[x.d], tid, x.shift).some(r=>["A","E","U"].includes(r.s)))
+    .map(x=>({...x, done: (DB.classAtt||[]).some(c=>c.date === x.d && (c.shift || "Evening") === x.shift && c.course === x.course && c.teacherId === tid
+      && (!x.subject || !c.subject || c.subject === "General" || subjLike(c.subject, x.subject)))}));
+}
+function caKpiRow(tid, m){
+  const L = caKpiList(tid, m), ok = L.filter(x=>x.done).length, miss = L.filter(x=>!x.done);
+  return ["🧑‍🏫 Class attendance marked", L.length ? Math.round(ok*100/L.length) : null,
+    L.length ? `${ok} / ${L.length} classes${miss.length ? ` · not marked: ${miss.slice(0,4).map(x=>`${fmtD(x.d)} ${x.course}${x.subject ? " " + x.subject : ""}`).join(", ")}${miss.length > 4 ? ` +${miss.length - 4} more` : ""} — Class Attendance page` : ""}` : "No timetabled classes before today this month"];
+}
 function syKpiRows(tid, m){
   const yr = syMonths(syYearNow()).includes(m) ? syYearNow() : null;
   const L = syList().filter(x=>x.tid === tid && (!yr || !x.year || x.year === yr));
@@ -8883,7 +8898,7 @@ function myLiveKpi(m){
   let n = 0, d = 0; tests.forEach(t=>{ n += testStudents(t).length; d += testMarks(t).length; });
   const recs = DB.exams.filter(e=>tests.some(t=>t.id===e.testId));
   const ac = empAttCount(MY_TID, x=>x.startsWith(m)), days = {length: ac.marked};
-  const pres = ac.P + ac.L;
+  const pres = ac.P + ac.L + (ac.R || 0);             // v180: make-up se recover hua din = present
   const ev = eveTestStatus(m);
   const aud = (DB.audits||[]).filter(a=>a.teacherId===MY_TID && String(a.date).startsWith(m)).map(audScore).filter(Boolean);
   const ck = (DB.kpis||[]).filter(k=>k.teacherId===MY_TID && k.month <= m).sort((a,b)=>b.month.localeCompare(a.month))[0];
@@ -8900,6 +8915,7 @@ function myLiveKpi(m){
       const sc = on ? Math.max(0, Math.round((on - lt.n)*100/on) - Math.min(50, lt.over)) : null;
       return ["⏰ Punctuality", sc, on ? `${lt.n} late arrival${lt.n===1?"":"s"} · ${lt.tot} late min (${lt.allow} allowed)${lt.ded ? ` · ${lt.over} min over → Rs ${lt.ded.toLocaleString("en-US")} salary deduction` : ""}` : "Not marked yet"]; })(),
     ...syKpiRows(MY_TID, m),
+    caKpiRow(MY_TID, m),
     ["🔍 Class audit", aud.length ? Math.round(avgOf(aud)) : null, aud.length ? `Average of ${aud.length} audits` : "No audit this month"],
     ["📋 Monthly checklist", ckc ? Math.round(ckc.pct) : null, ck ? `${fmtM(ck.month)} · ${ckc.got}/${ckc.max} · ${kpiRating(ckc.pct)}` : "Not filled by the coordinator yet"]
   ];
@@ -8986,7 +9002,7 @@ function renderMyDash(){
       ${uninf.slice(0,8).map(d=>`${fmtD(d)} (${empRecs(att[d], MY_TID).filter(x=>x.s==="U").map(x=>x.shift).join(" & ")} shift) — leave taken without informing the office. Please inform the office in advance next time.`).join("<br>")}</div>` : "")
     + (days.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Day</th><th>Shift</th><th>Status</th><th>Arrived</th><th>Late</th></tr></thead><tbody>
     ${days.slice().reverse().flatMap(d=>empRecs(att[d], MY_TID).map(r=>`<tr><td>${fmtD(d)}</td><td>${new Date(d+"T00:00").toLocaleDateString("en-GB",{weekday:"short"})}</td><td>${r.shift}</td>
-      <td><span class="badge b-${r.s}">${EMP_ATT_LABEL[r.s] || r.s}</span></td><td>${r.t ? fmtT(r.t) : "—"}</td><td>${+r.lm ? `<b style="color:var(--danger)">+${r.lm} min</b>` : "—"}</td></tr>`)).join("")}</tbody></table></div>`
+      <td><span class="badge b-${r.s}">${EMP_ATT_LABEL[r.s] || r.s}</span>${r.mk ? ` <span class="badge b-paid" title="Make-up class taken — not counted as an off">↺ recovered · make-up ${fmtD(r.mk.on)}</span>` : ""}</td><td>${r.t ? fmtT(r.t) : "—"}</td><td>${+r.lm ? `<b style="color:var(--danger)">+${r.lm} min</b>` : "—"}</td></tr>`)).join("")}</tbody></table></div>`
     : `<div class="empty" style="padding:14px">No attendance marked for ${fmtM(m)} yet</div>`);
   $("mdPend").innerHTML = pend.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Paper</th><th>Class</th><th>Marks</th><th></th></tr></thead><tbody>
     ${pend.slice(0, 12).map(x=>`<tr><td>${fmtD(x.t.date)}</td><td><b>${esc(x.t.name)}</b><br><span class="sub">${esc(x.t.subject||"")}</span></td><td>${esc(x.t.course)}</td>
@@ -9564,9 +9580,12 @@ function asgReset(id){
 let caDraft = null;
 /* v155: class dropdown value "Evening|AS" ya "Online|AS" (purane records sirf "AS" = Evening) */
 const caSplit = v => String(v||"").includes("|") ? String(v).split("|") : ["Evening", String(v||"")];
-const caRid = (date, sh, c, subj) => sh === "Online" ? `${date}|Online|${c}|${keyify(subj)}` : `${date}|${c}|${keyify(subj)}`;
+const caRid = (date, sh, c, subj) => sh === "Online" || sh === "Morning" ? `${date}|${sh}|${c}|${keyify(subj)}` : `${date}|${c}|${keyify(subj)}`;   // v180: Morning bhi
 function caSubjects(c, tid, sh){
   const set = new Set();
+  /* v180: Morning — subject Employees → Assign se (teacher ka apna); na mile to bachon ke subjects */
+  if(sh === "Morning"){ DB.employees.forEach(e=>{ if(tid && e.id !== tid) return; (e.assignments||[]).forEach(a=>{ if(a.shift === "Morning" && a.course === c && String(a.subject||"").trim()) set.add(a.subject.trim()); }); });
+    if(set.size) return [...set].sort(); }
   DB.students.filter(st=>inSC(st, sh || "Evening", c)).forEach(st=>(st.subjects||[]).forEach(x=>{ if(!tid || !x.teacherId || x.teacherId===tid) set.add(x.name); }));
   return [...set].sort();
 }
@@ -9580,12 +9599,12 @@ function caStudents(c, subj, date, sh, keep){
 function loadClassAtt(){
   if(!$("caDate").value) $("caDate").value = wmDate();
   const date = $("caDate").value;
-  const cs = [...classKeysFor("Evening"), ...classKeysFor("Online")], csel = $("caClass"), keepC = csel.value.includes("|") || !csel.value ? csel.value : "Evening|" + csel.value;
-  csel.innerHTML = cs.length ? cs.map(k=>`<option value="${esc(k)}" ${k===keepC?"selected":""}>${k.startsWith("Online|") ? "🌐 Online · " : ""}${esc(k.split("|")[1])}</option>`).join("") : `<option value="">— no Evening / Online classes —</option>`;
+  const cs = [...classKeysFor("Morning"), ...classKeysFor("Evening"), ...classKeysFor("Online")], csel = $("caClass"), keepC = csel.value.includes("|") || !csel.value ? csel.value : "Evening|" + csel.value;
+  csel.innerHTML = cs.length ? cs.map(k=>`<option value="${esc(k)}" ${k===keepC?"selected":""}>${k.startsWith("Online|") ? "🌐 Online · " : k.startsWith("Morning|") ? "🌅 Morning · " : "🌆 Evening · "}${esc(k.split("|")[1])}</option>`).join("") : `<option value="">— no classes —</option>`;
   const [csh, c] = caSplit(csel.value), tsel = $("caTeacher");
   if(!IS_TEACHER){
     const keepT = tsel.value;
-    tsel.innerHTML = `<option value="">— select —</option>` + DB.employees.filter(e=>e.category==="Teacher" && (e.shift!=="Morning" || csh === "Online")).sort((a,b)=>a.name.localeCompare(b.name))
+    tsel.innerHTML = `<option value="">— select —</option>` + DB.employees.filter(e=>e.category==="Teacher" && (csh === "Online" || (csh === "Morning" ? e.shift !== "Evening" : e.shift !== "Morning"))).sort((a,b)=>a.name.localeCompare(b.name))
       .map(e=>`<option value="${e.id}" ${e.id===keepT?"selected":""}>${esc(e.name)}${e.online?" (Online)":""}</option>`).join("");
   }
   const subs = caSubjects(c, IS_TEACHER ? MY_TID : "", csh), ssel = $("caSubject"), keepS = ssel.value;
@@ -9594,6 +9613,7 @@ function loadClassAtt(){
   const rec = DB.classAtt.find(r=>r.id===rid);
   if(!IS_TEACHER){
     if(rec) tsel.value = rec.teacherId || "";
+    else if(!tsel.value && csh === "Morning"){ const e = DB.employees.find(x=>(x.assignments||[]).some(a=>a.shift === "Morning" && a.course === c && keyify(a.subject) === keyify(subj))); if(e) tsel.value = e.id; }
     else if(!tsel.value){
       const st = DB.students.find(x=>inSC(x, csh, c) && (x.subjects||[]).some(y=>y.name===subj && y.teacherId));
       if(st) tsel.value = st.subjects.find(y=>y.name===subj && y.teacherId).teacherId;
@@ -9605,7 +9625,7 @@ function loadClassAtt(){
   const main = DB.attendance[date] || {};
   caDraft = {id:rid, shift:csh, course:c, subject:subj, marks:{}};
   stus.forEach(st=>{ caDraft.marks[st.id] = rec && rec.marks ? (rec.marks[st.id] || null) : null; });
-  $("caWarn").innerHTML = !c ? `<div class="note">${IS_TEACHER ? "No Evening or Online class is assigned to you — ask the admin (Employees → Edit → Assign)." : "Choose an Evening class."}</div>`
+  $("caWarn").innerHTML = !c ? `<div class="note">${IS_TEACHER ? "No class is assigned to you — ask the admin (Employees → Edit → Assign)." : "Choose a class."}</div>`
     : rec ? `<div class="note">This attendance is already saved — ${esc(teacherName(rec.teacherId))}${rec.online ? " · 🟢 Online" : ""} · ${String(rec.savedAt||"").slice(0,16).replace("T"," ")}. You can change it and save again.</div>`
     : isWeekend(date) ? `<div class="note">${fmtD(date)} is a weekend. If a class was held, mark attendance.</div>` : "";
   $("caRows").innerHTML = stus.length ? stus.map(st=>{ const r = caDraft.marks[st.id], mm = main[st.id];
@@ -10738,7 +10758,9 @@ function empAbsentMonth(eid, m, baseAmt){
   Object.keys(DB.empAttendance||{}).filter(d=>d.startsWith(m)).sort().forEach(d=>{
     empRecs(DB.empAttendance[d], eid).forEach(x=>{
       if(holidayOn(d, x.shift)) return;
-      const v = ["A","E","U"].includes(x.s) ? 1 : x.s === "H" ? 0.5 : 0; if(!v) return;
+      const v0 = ["A","E","U"].includes(x.s) ? 1 : x.s === "H" ? 0.5 : 0; if(!v0) return;
+      if(x.mk){ (out.rec = out.rec || []).push({d, v:v0, s:x.s, shift:x.shift, mk:x.mk}); return; }   // v180: make-up class se recover — chhutti nahi ginti
+      const v = v0;
       const b = out.by[x.shift] = out.by[x.shift] || {off:0, free:0, unpaid:0};
       b.off += v; out.days.push({d, v, s:x.s, shift:x.shift}); }); });
   /* v172: dono shift wale ke liye paid chhuttiyan sanjha pool (kul free × 2 = 4) — Morning / Evening ke din alag gine jate hain */
@@ -10783,7 +10805,7 @@ function schedText(e){
 function empRecs(day, eid, shift){
   const r = day && day[eid]; if(!r) return [];
   let out;
-  if(r.s){ const e = empById(eid); out = [{shift: e && e.shift === "Evening" ? "Evening" : "Morning", s:r.s, t:r.t}]; }
+  if(r.s){ const e = empById(eid); out = [{shift: e && e.shift === "Evening" ? "Evening" : "Morning", s:r.s, t:r.t, ...(r.mk ? {mk:r.mk} : {})}]; }
   else out = ["Morning","Evening"].filter(k=>r[k] && r[k].s).map(k=>({shift:k, ...r[k]}));
   return shift ? out.filter(x=>x.shift === shift) : out;
 }
@@ -10797,13 +10819,13 @@ function empLeaveDays(eid, m, exceptDate){
 function empLeavePool(eid, m, exceptDate, exceptShift){
   let n = 0;
   Object.keys(DB.empAttendance||{}).forEach(d=>{ if(!d.startsWith(m)) return;
-    empRecs(DB.empAttendance[d], eid).forEach(x=>{ if((d === exceptDate && (!exceptShift || x.shift === exceptShift)) || holidayOn(d, x.shift)) return; n += leaveCost(x.s); }); });
+    empRecs(DB.empAttendance[d], eid).forEach(x=>{ if((d === exceptDate && (!exceptShift || x.shift === exceptShift)) || holidayOn(d, x.shift) || x.mk) return; n += leaveCost(x.s); }); });
   return n;
 }
 function empLeaveUsed(eid, m, exceptDate, shift){
   let n = 0;
   Object.keys(DB.empAttendance||{}).forEach(d=>{ if(!d.startsWith(m) || d === exceptDate) return;
-    const rs = empRecs(DB.empAttendance[d], eid, shift).filter(x=>!holidayOn(d, x.shift));
+    const rs = empRecs(DB.empAttendance[d], eid, shift).filter(x=>!holidayOn(d, x.shift) && !x.mk);
     n += shift ? rs.reduce((a,x)=>a + leaveCost(x.s), 0) : rs.some(x=>x.s==="E" || x.s==="U") ? 1 : rs.some(x=>x.s==="H") ? 0.5 : 0; });
   return n;
 }
@@ -10811,7 +10833,8 @@ const leaveCost = st => st === "H" ? 0.5 : (st === "E" || st === "U") ? 1 : 0;
 const leaveFmt = n => String(n).replace(".5", "½").replace(/^0½/, "½");
 function empAttCount(eid, pred, shift){
   const c = {P:0, L:0, A:0, E:0, U:0, H:0};
-  for(const d in (DB.empAttendance||{})){ if(pred && !pred(d)) continue; empRecs(DB.empAttendance[d], eid, shift).forEach(x=>{ if(c[x.s] !== undefined) c[x.s]++; }); }
+  c.R = 0;
+  for(const d in (DB.empAttendance||{})){ if(pred && !pred(d)) continue; empRecs(DB.empAttendance[d], eid, shift).forEach(x=>{ if(c[x.s] !== undefined) c[x.s]++; if(x.mk && x.s !== "P" && x.s !== "L") c.R++; }); }
   c.marked = c.P + c.L + c.A + c.E + c.U + c.H; c.pct = c.marked ? Math.round((c.P + c.L + c.H/2)*100/c.marked) : 0;
   return c;
 }
@@ -11099,18 +11122,53 @@ function saveEmpAttendance(){
     if(leaveCost(r.s) && empLeavePool(eid, m, date, sh) + leaveCost(r.s) > leaveLimitOf(eid) && !empRecs(day, eid, sh).some(x=>x.s === r.s)){ r.s = "A"; forced++; }
     /* purana {s,t} record naye shift-wise format mein */
     const old = day[eid], rec = old && !old.s ? {...old} : {};
-    if(old && old.s){ const e = empById(eid); rec[e && e.shift === "Evening" ? "Evening" : "Morning"] = {s:old.s, t:old.t}; }
+    if(old && old.s){ const e = empById(eid); rec[e && e.shift === "Evening" ? "Evening" : "Morning"] = {s:old.s, t:old.t, ...(old.mk ? {mk:old.mk} : {})}; }
     const e = empById(eid);
     const ex = rec[sh] && rec[sh].excused && rec[sh].t === r.t;          // v127: maaf kiya hua late wapas na lage
     let st = r.s, lm = (st === "P" || st === "L") && !ex ? lateMinsFor(e, sh, date, r.t) : 0;
     if(lm > 0 && st === "P") st = "L";
     if(ex && st === "L") st = "P";
-    rec[sh] = {s:st, t:r.t, ...(lm ? {lm} : {}), ...(ex ? {excused:true} : {})}; day[eid] = rec; n++;
+    const mk = rec[sh] && rec[sh].mk && rec[sh].s === st ? rec[sh].mk : null;        // v180: make-up recovery wahi rahe (status na badla ho)
+    rec[sh] = {s:st, t:r.t, ...(lm ? {lm} : {}), ...(ex ? {excused:true} : {}), ...(mk ? {mk} : {})}; day[eid] = rec; n++;
   }
   save(); syncSalaries(); loadEmpAttendance();
   toast(`${sh} staff attendance saved — ${n} employees (${fmtD(date)})${forced ? ` · ${forced} leave(s) over the limit saved as Absent` : ""}`);
 }
 function empAttSummary(eid, doj){ return empAttCount(eid); }
+/* ================= v180: MAKE-UP CLASS → OFF RECOVER =================
+   Teacher absent / leave par tha aur baad mein make-up class le li → us shift-din par mk = {on, note, by, at}.
+   Recover hua din chhutti / absent mein nahi ginta (paid leave pool, salary katauti, attendance KPI mein present). */
+const empMkOff = r => ["A","E","U","H"].includes(r.s);
+function empMkCell(eid, d, r){
+  if(!empMkOff(r)) return `<span class="sub">—</span>`;
+  if(r.mk) return `<span class="badge b-paid" title="${esc(r.mk.note||"")}">↺ Recovered</span> <span class="sub">make-up ${fmtD(r.mk.on)}${r.mk.note ? " · " + esc(r.mk.note) : ""}</span>${IS_TEACHER ? "" : ` <a href="#" onclick="empMkUndo('${eid}','${d}','${r.shift}');return false" title="Undo">✕</a>`}`;
+  return IS_TEACHER ? `<span class="sub">—</span>` : `<button class="btn-line btn-sm" onclick="empMkOpen('${eid}','${d}','${r.shift}')">↺ Recover</button>`;
+}
+function empMkRec(eid, d, sh){
+  const day = (DB.empAttendance||{})[d]; if(!day || !day[eid]) return null;
+  const r = day[eid];
+  if(r.s){ const e = empById(eid); return (e && e.shift === "Evening" ? "Evening" : "Morning") === sh ? r : null; }
+  return r[sh] || null;
+}
+function empMkOpen(eid, d, sh){
+  const e = empById(eid), r = empMkRec(eid, d, sh); if(!e || !r || !empMkOff(r)) return;
+  window._empMkBack = eid;
+  openModal(`<h3>↺ Recover an off — make-up class</h3>
+    <p class="sub" style="margin-bottom:10px"><b>${esc(e.name)}</b> was <b>${EMP_ATT_LABEL[r.s]||r.s}</b> on <b>${fmtD(d)}</b> (${sh}). If the make-up class has been taken, this day is no longer counted as an off — not in the paid-leave count, the salary deduction or the attendance KPI.</p>
+    <div class="grid2"><div class="field"><label>Make-up class taken on *</label><input type="date" id="mk_on" value="${todayStr()}" min="${d}" max="${todayStr()}"></div>
+      <div class="field"><label>Class / note</label><input id="mk_note" placeholder="e.g. O1 Maths — Saturday 10 AM"></div></div>
+    <div class="modal-foot"><button class="btn-line" onclick="openEmpProfile('${eid}')">Back</button><button class="btn-red" onclick="empMkSave('${eid}','${d}','${sh}')">↺ Recover this day</button></div>`);
+}
+function empMkSave(eid, d, sh){
+  const r = empMkRec(eid, d, sh), on = $("mk_on").value; if(!r) return;
+  if(!on || on < d || on > todayStr()){ toast("Make-up date must be after the absent day and not in the future"); return; }
+  r.mk = {on, note:$("mk_note").value.trim(), by: myName() || ROLE_LABEL, at: todayStr()};
+  save(); try{ syncSalaries(); }catch(e){} toast(`↺ ${fmtD(d)} recovered — make-up on ${fmtD(on)}`); openEmpProfile(eid);
+}
+function empMkUndo(eid, d, sh){
+  const r = empMkRec(eid, d, sh); if(!r || !r.mk) return;
+  askConfirm("Undo the make-up recovery?", `${fmtD(d)} (${sh}) will count as an off again.`, ()=>{ delete r.mk; save(); try{ syncSalaries(); }catch(e){} toast("Recovery removed"); openEmpProfile(eid); });
+}
 function empAttReportData(){
   if(!$("empAttRepMonth").value) $("empAttRepMonth").value = thisMonth();
   const m = $("empAttRepMonth").value, sh = $("empAttRepShift") ? $("empAttRepShift").value : "";
@@ -11437,7 +11495,8 @@ function openEmpProfile(id, pm){
   const myStu = DB.students.filter(s=>s.teacherId===id).sort(stuOrd);
   const ea = empAttSummary(id, e.doj);
   const eaRows = Object.keys(DB.empAttendance).filter(d=>empRecs(DB.empAttendance[d], id).length).sort().reverse().slice(0,30)
-    .flatMap(d=>empRecs(DB.empAttendance[d], id).map(r=>`<tr><td>${fmtD(d)} <span class="sub">${r.shift}</span></td><td><span class="badge b-${r.s}">${EMP_ATT_LABEL[r.s]||r.s}</span>${+r.lm ? ` <span class="sub" style="color:var(--danger)">+${r.lm} min</span>` : ""}</td><td>${r.t||"—"}</td></tr>`)).join("");
+    .flatMap(d=>empRecs(DB.empAttendance[d], id).map(r=>`<tr><td>${fmtD(d)} <span class="sub">${r.shift}</span></td><td><span class="badge b-${r.s}">${EMP_ATT_LABEL[r.s]||r.s}</span>${+r.lm ? ` <span class="sub" style="color:var(--danger)">+${r.lm} min</span>` : ""}</td><td>${r.t||"—"}</td>
+      <td>${empMkCell(id, d, r)}</td></tr>`)).join("");
   openModal(`
     <h3>Employee Profile</h3>
     <div class="profile-top" style="margin-bottom:14px">
@@ -11469,8 +11528,8 @@ function openEmpProfile(id, pm){
       <div class="stat"><b>${ea.pct}%</b><span>Attendance</span><div class="att-bar"><i style="width:${ea.pct}%"></i></div></div>
     </div>
     <h3 style="font-size:.95rem">Attendance Record (Last 30 entries)</h3>
-    <div class="tbl-wrap" style="margin-bottom:14px"><table><thead><tr><th>Date</th><th>Status</th><th>Time</th></tr></thead>
-    <tbody>${eaRows||`<tr><td colspan="3" class="empty">No attendance marked yet — mark it in the "Staff Attendance" section of the Employees page</td></tr>`}</tbody></table></div>
+    <div class="tbl-wrap" style="margin-bottom:14px"><table><thead><tr><th>Date</th><th>Status</th><th>Time</th><th title="Absent / leave day made up with a make-up class — not counted as an off">↺ Make-up</th></tr></thead>
+    <tbody>${eaRows||`<tr><td colspan="4" class="empty">No attendance marked yet — mark it in the "Staff Attendance" section of the Employees page</td></tr>`}</tbody></table></div>
     ${e.category==="Teacher"?`
       <h3 style="font-size:.95rem">Assigned Classes & Shifts</h3>
       <div class="chips" style="margin-bottom:14px">${(e.assignments||[]).map(a=>`<span class="chip">${esc(asgLabel(a))}</span>`).join("")||"<span class='sub'>No assignments</span>"}</div>
