@@ -931,7 +931,7 @@ label.chk input{width:auto}
   <div id="mdDemo"></div>
   <div id="mdConcerns"></div>
   <div class="panel" style="margin-bottom:16px" id="mdClPanel"><h3>✅ Classes taken — <span id="mdClM"></span></h3><p class="sub" style="margin:4px 0 10px">Marked by the office for each of your scheduled classes.</p><div id="mdCl"></div></div>
-  <div class="panel" style="margin-bottom:16px"><h3>📈 My live KPI — <span id="mdKpiM"></span></h3><p class="sub" style="margin:4px 0 10px">All from current data — tests, marks, remarks, attendance, class audit and the coordinator's monthly checklist.</p><div id="mdKpi"></div></div>
+  <div class="panel" style="margin-bottom:16px"><h3>📈 My live KPI — <span id="mdKpiM"></span></h3><p class="sub" style="margin:4px 0 10px">All from current data — tests, marks, remarks, homework, syllabus tracker, attendance, class audit and the coordinator's monthly checklist.</p><div id="mdKpi"></div></div>
   <div class="panel"><h3>⏰ My classes and timings</h3><p class="sub" style="margin:4px 0 10px" id="mdToday"></p><div id="mdTT"></div></div>
   <div class="grid2" style="margin-top:16px">
     <div class="panel"><h3>🗓 My attendance — <span id="mdAttM"></span></h3><p class="sub" style="margin:4px 0 10px">Marked by the office — view only, cannot be changed here.</p><div id="mdAtt"></div></div>
@@ -1550,7 +1550,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v178 · 1 Dec 2026";
+const BUILD = "v179 · 4 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -8860,6 +8860,23 @@ function eveTestStatus(m){
     return {c, n, need:Math.max(0, EVE_TEST_TARGET - n)};
   });
 }
+/* v179: syllabus tracker KPI — (1) is mahine ka target har tracker mein likha hai (class + subject ka tracker na ho to 0),
+   (2) coverage: is mahine tak plan kiye topics mein se kitne covered (✓ = 1, ◐ = ½) — sab trackers ki average */
+function syKpiRows(tid, m){
+  const yr = syMonths(syYearNow()).includes(m) ? syYearNow() : null;
+  const L = syList().filter(x=>x.tid === tid && (!yr || !x.year || x.year === yr));
+  const want = syChoices().filter(c=>c.tid === tid);
+  const missing = want.filter(c=>!L.some(x=>(x.shift||"Morning") === c.shift && x.course === c.course && keyify(x.subject) === keyify(c.subject)));
+  const n = L.length + missing.length;
+  const set = L.filter(x=>{ const t = (x.targets||{})[m]; return t && (String(t.text||"").trim() || (t.files||[]).length); });
+  const nm = x => `${x.course} ${x.subject}`;
+  const upd = ["📚 Syllabus tracker updated", n ? Math.round(set.length*100/n) : null,
+    n ? `${fmtM(m)} target set in ${set.length} / ${n} tracker${n>1?"s":""}${L.length > set.length ? ` · not set: ${L.filter(x=>!set.includes(x)).map(nm).join(", ")}` : ""}${missing.length ? ` · no tracker yet: ${missing.map(nm).join(", ")}` : ""}` : "No class + subject to track"];
+  const ot = L.map(x=>({x, k:syStats(x, m)})).filter(o=>o.k.onTrack !== null);
+  const cov = ["📈 Syllabus coverage", ot.length ? Math.round(avgOf(ot.map(o=>o.k.onTrack))) : null,
+    ot.length ? `Topics planned till ${fmtM(m)} covered: ${ot.map(o=>`${nm(o.x)} ${o.k.onTrack}%`).join(" · ")}` : L.length ? "No topics planned till this month yet" : "—"];
+  return [upd, cov];
+}
 function myLiveKpi(m){
   const keys = [...myClassKeys()];
   const tests = DB.tests.filter(t=>String(t.date).startsWith(m) && keys.includes(t.shift+"|"+t.course) && testMine(t));
@@ -8882,6 +8899,7 @@ function myLiveKpi(m){
     (()=>{ const lt = empLateMonth(MY_TID, m), on = ac.P + ac.L;
       const sc = on ? Math.max(0, Math.round((on - lt.n)*100/on) - Math.min(50, lt.over)) : null;
       return ["⏰ Punctuality", sc, on ? `${lt.n} late arrival${lt.n===1?"":"s"} · ${lt.tot} late min (${lt.allow} allowed)${lt.ded ? ` · ${lt.over} min over → Rs ${lt.ded.toLocaleString("en-US")} salary deduction` : ""}` : "Not marked yet"]; })(),
+    ...syKpiRows(MY_TID, m),
     ["🔍 Class audit", aud.length ? Math.round(avgOf(aud)) : null, aud.length ? `Average of ${aud.length} audits` : "No audit this month"],
     ["📋 Monthly checklist", ckc ? Math.round(ckc.pct) : null, ck ? `${fmtM(ck.month)} · ${ckc.got}/${ckc.max} · ${kpiRating(ckc.pct)}` : "Not filled by the coordinator yet"]
   ];

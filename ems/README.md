@@ -1129,3 +1129,10 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - Each file is named after the student, e.g. `Student Name (O1).pdf`.
   - The folder is named after the month, shift and class.
 - It uses the same month, shift and class filters as the print. Coordinator remarks follow the "typed / blank" choice.
+
+## v179 — Syllabus tracker in the teacher's live KPI
+- The teacher's **My live KPI** has two new rows, and both count in the live KPI score (average).
+- **📚 Syllabus tracker updated**: share of the teacher's trackers that have this month's target written.
+  - A class + subject assigned to the teacher with no tracker yet counts as not updated.
+  - The note names the trackers still missing a target and any class + subject with no tracker yet.
+- **📈 Syllabus coverage**: topics planned up to this month that are covered (✓ = 1, ◐ = ½), averaged over the trackers. It is blank when no topics are planned yet.
