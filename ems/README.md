@@ -1129,3 +1129,22 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - Each file is named after the student, e.g. `Student Name (O1).pdf`.
   - The folder is named after the month, shift and class.
 - It uses the same month, shift and class filters as the print. Coordinator remarks follow the "typed / blank" choice.
+
+## v179 — Syllabus tracker in the teacher's live KPI
+- The teacher's **My live KPI** has two new rows, and both count in the live KPI score (average).
+- **📚 Syllabus tracker updated**: share of the teacher's trackers that have this month's target written.
+  - A class + subject assigned to the teacher with no tracker yet counts as not updated.
+  - The note names the trackers still missing a target and any class + subject with no tracker yet.
+- **📈 Syllabus coverage**: topics planned up to this month that are covered (✓ = 1, ◐ = ½), averaged over the trackers. It is blank when no topics are planned yet.
+
+## v180 — Make-up recovers an off · Morning class attendance · class attendance KPI
+- **Make-up class recovers an off.** Employees → Profile → Attendance Record has a new **↺ Recover** button on each Absent / Leave / Half-leave day.
+  - Enter the make-up date (and the class or a note). That shift-day then stops counting as an off: it is left out of the paid-leave pool ("x / 4"), the salary deduction and the attendance KPI, where it counts as present.
+  - **✕** undoes it. The teacher sees "↺ recovered · make-up <date>" on their dashboard.
+  - Re-saving that day's staff attendance keeps the recovery as long as the status is unchanged.
+- **Class attendance for Morning too.** The Class Attendance page now lists 🌅 Morning classes as well as Evening and Online ones.
+  - Subjects come from the teacher's assignment.
+  - Record id is `date|Morning|class|subject`. The server lets teachers save Morning class attendance for their own classes.
+- **New live-KPI row 🧑‍🏫 Class attendance marked** (Morning + Evening). It counts every timetabled class before today this month and checks whether the teacher marked class attendance for it.
+  - Not counted: classes marked Not taken or Cancelled in Classes Taken, the teacher's own absent / leave shifts, and public holidays.
+  - The note lists the classes not marked.
