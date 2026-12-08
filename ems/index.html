@@ -1552,7 +1552,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v183 · 8 Dec 2026";
+const BUILD = "v184 · 8 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -4581,6 +4581,10 @@ async function fpFetch(m, force){
 const fpRec = m => { DB.feeProc = DB.feeProc || {}; const P = DB.feeProc[m] = DB.feeProc[m] || {}; P.chk = P.chk || {}; P.fu = P.fu || {}; return P; };
 const fpStamp = extra => ({...extra, by: myName() || ROLE_LABEL, at: new Date().toISOString()});
 const fpDay = (m, n) => `${m}-${String(n).padStart(2,"0")}`;
+/* v184: parent ne tareekh di ("is din de doon ga") — fu[sid].promise = {date, note, by, at}.
+   Us din tak 10 tareekh wala notice / "class mein nahi" ruka rehta hai; tareekh aa jaye aur fee na aaye → admin ko yaad-dihani, call (tareekh ke baad) zaroori */
+const fpPromise = (f, t0) => { const p = f && f.promise; if(!p || !p.date) return null;
+  return {...p, live: p.date >= t0, due: p.date <= t0, followed: !!(f.call && String(f.call.at||"").slice(0,10) > p.date)}; };
 /* procedure score — har shift ke kaam (jo is waqt tak lagu hon) */
 function fpScore(m, S, shifts){
   const P = (DB.feeProc||{})[m] || {}, fu = P.fu || {}, chk = P.chk || {}, t0 = todayStr(), out = {};
@@ -4589,7 +4593,8 @@ function fpScore(m, S, shifts){
     items.chk[0] += (c.gen && c.gen.v ? 1 : 0) + (c.sent && c.sent.v ? 1 : 0); items.chk[1] += 2;
     const unp = new Set(o.unpaid.map(r=>r.sid));                         // baad mein fee de di → us ka reminder ab zaroori nahi
     o.r7.forEach(sid=>{ const f = fu[sid] || {}; items.r7[1]++; if(!unp.has(sid) || (f.wa7 && f.call && f.call.res)) items.r7[0]++; });
-    o.r10.forEach(sid=>{ const f = fu[sid] || {}; items.r10[1]++; if(!unp.has(sid) || f.wa10) items.r10[0]++; });
+    o.r10.forEach(sid=>{ const f = fu[sid] || {}, pr = fpPromise(f, t0); items.r10[1]++;
+      if(!unp.has(sid) || (pr ? pr.live || pr.followed : !!f.wa10)) items.r10[0]++; });   // v184: tareekh di ho → us din tak theek; guzar jaye to call
     o.adm.forEach(a=>{ items.adm[1]++; if(a.paid) items.adm[0]++; }); });
   const pc = ([a, b]) => b ? Math.round(a*100/b) : null;
   out.chk = pc(items.chk); out.r7 = t0 >= fpDay(m, 7) ? (items.r7[1] ? pc(items.r7) : 100) : null; out.r10 = t0 >= fpDay(m, 10) ? (items.r10[1] ? pc(items.r10) : 100) : null; out.adm = pc(items.adm);
@@ -4609,12 +4614,29 @@ function fpAlert(m, S, shifts){
   const fu = ((DB.feeProc||{})[m] || {}).fu || {}, t0 = todayStr();
   const unp = new Set(shifts.flatMap(sh=>((S[sh]||{}).unpaid||[]).map(r=>r.sid)));
   const p7 = shifts.flatMap(sh=>(S[sh]||{}).r7||[]).filter(sid=>{ const f = fu[sid] || {}; return unp.has(sid) && !(f.wa7 && f.call && f.call.res); });
-  const p10 = shifts.flatMap(sh=>(S[sh]||{}).r10||[]).filter(sid=>unp.has(sid) && !(fu[sid]||{}).wa10);
-  const el = $("sdAlerts"); if(!el || (!p7.length && !p10.length)) return;
+  const p10 = shifts.flatMap(sh=>(S[sh]||{}).r10||[]).filter(sid=>unp.has(sid) && !(fu[sid]||{}).wa10 && !fpPromise(fu[sid], t0));
+  /* v184: aaj (ya guzar chuki) wade ki tareekh — fee abhi nahi aayi, aur tareekh ke baad call nahi hui */
+  const pd = [...unp].filter(sid=>{ const pr = fpPromise(fu[sid], t0); return pr && pr.due && !pr.followed; });
+  const el = $("sdAlerts");
+  if(el && pd.length) el.insertAdjacentHTML("afterbegin", `<div class="note" style="margin-bottom:12px;border-left-color:#7a3b8f;background:#F4EAF7">📅 <b>Promised fee date reached</b> — ${pd.map(sid=>{ const st = stuById(sid) || {}, pr = fu[sid].promise; return `<b>${esc(st.name||"")}</b> <span class="sub">(${esc(classLabelOf(st))} · promised ${fmtD(pr.date)})</span>`; }).join(", ")} — fee not received yet. Call the parent and save the result.
+    <button class="btn-red btn-sm" style="margin-left:6px" onclick="$('sdFeeProc').scrollIntoView({behavior:'smooth'})">Open list ↓</button></div>`);
+  if(!el || (!p7.length && !p10.length)) return;
   el.insertAdjacentHTML("afterbegin", `<div class="note" style="margin-bottom:12px;border-left-color:var(--danger);background:#FDECEA">🔔 <b>Fee reminders due</b> —
     ${p7.length ? `<b>${p7.length}</b> student${p7.length>1?"s":""} need the 7th-day WhatsApp reminder + call` : ""}${p7.length && p10.length ? " · " : ""}${p10.length ? `<b>${p10.length}</b> need the 10th-day final notice` : ""}.
     <button class="btn-red btn-sm" style="margin-left:6px" onclick="$('sdFeeProc').scrollIntoView({behavior:'smooth'})">Open list ↓</button></div>`);
 }
+function fpPromCell(m, sid, f, can, tag){
+  const pr = fpPromise(f, todayStr());
+  return `${pr ? `<div class="sub" style="margin-top:4px">📅 <b style="color:${pr.due && !pr.followed ? "var(--danger)" : "#7a3b8f"}">Will pay by ${fmtD(pr.date)}</b>${pr.note ? " — " + esc(pr.note) : ""}${pr.due && !pr.followed ? " · date reached, fee not received — call again" : ""} <span class="sub">(${esc(pr.by||"")})</span>${can ? ` <a href="#" onclick="fpPromiseClear('${m}','${sid}');return false" title="Remove">✕</a>` : ""}</div>` : ""}
+    ${can ? `<div style="margin-top:4px"><input type="date" id="fpd_${tag}${sid}" min="${todayStr()}" value="${pr ? pr.date : ""}" style="width:auto;padding:3px 6px" title="Date the parent promised to pay"><button class="btn-line btn-sm" onclick="fpPromiseSave('${m}','${sid}','${tag}')">📅 Pay-by date</button></div>` : ""}`;
+}
+function fpPromiseSave(m, sid, tag){
+  tag = tag || ""; const d = $("fpd_"+tag+sid).value; if(!d){ toast("Pick the date the parent will pay"); return; }
+  if(d < todayStr()){ toast("The date cannot be in the past"); return; }
+  const P = fpRec(m); P.fu[sid] = P.fu[sid] || {}; const note = ($("fpn_"+tag+sid) && $("fpn_"+tag+sid).value.trim()) || "";
+  P.fu[sid].promise = fpStamp({date:d, note}); save(); fpRedraw(); toast(`📅 Pay-by date ${fmtD(d)} saved — you will be reminded on that day`);
+}
+function fpPromiseClear(m, sid){ const P = fpRec(m); if(!(P.fu[sid]||{}).promise) return; P.fu[sid].promise = fpStamp({date:""}); save(); fpRedraw(); toast("Pay-by date removed"); }
 function fpStuCell(sid){ const st = stuById(sid) || {}; return `<b>${esc(st.name||"(student)")}</b><br><span class="sub">${esc(st.regNo||"")} · ${esc(classLabelOf(st))}${st.mode === "Online" ? " · 🌐" : ""}</span>`; }
 function fpHTML(m, S, shifts){
   const P = (DB.feeProc||{})[m] || {}, fu = P.fu || {}, t0 = todayStr(), can = ROLE !== "teacher", sc = fpScore(m, S, shifts);
@@ -4636,10 +4658,11 @@ function fpHTML(m, S, shifts){
           <td>${f.wa7 ? chip(f.wa7, "✓ WhatsApp sent") : ph && u && can ? `<a class="btn-red btn-sm" target="_blank" rel="noopener" href="${waLink(ph)}?text=${encodeURIComponent(fpMsg(7, sid, u, m))}" onclick="fpMark('${m}','${sid}','wa7')">📲 WhatsApp</a>` : ph && can ? `<button class="btn-line btn-sm" onclick="fpMark('${m}','${sid}','wa7')">✓ Mark sent</button>` : "—"}</td>
           <td style="min-width:220px">${can ? `<select id="fpc_${sid}" style="width:auto;padding:4px 6px"><option value="">📞 Call result…</option>${FP_CALL.map(x=>`<option ${f.call && f.call.res===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
             <input id="fpn_${sid}" value="${esc((f.call||{}).note||"")}" placeholder="Update, e.g. will pay on 12th" style="width:150px;padding:4px 6px"><button class="btn-line btn-sm" onclick="fpCall('${m}','${sid}')">Save</button>` : ""}
-            ${f.call && f.call.res ? `<div class="sub">📞 ${esc(f.call.res)}${f.call.note ? " — " + esc(f.call.note) : ""} · ${esc(f.call.by||"")} ${fmtD(String(f.call.at||"").slice(0,10))}</div>` : ""}</td></tr>`; };
+            ${f.call && f.call.res ? `<div class="sub">📞 ${esc(f.call.res)}${f.call.note ? " — " + esc(f.call.note) : ""} · ${esc(f.call.by||"")} ${fmtD(String(f.call.at||"").slice(0,10))}</div>` : ""}${u ? fpPromCell(m, sid, f, can, "") : ""}</td></tr>`; };
       const row10 = sid => { const f = fu[sid] || {}, u = un.get(sid), st = stuById(sid) || {}, ph = parentPhone(st);
         return `<tr><td>${fpStuCell(sid)}</td><td>${u ? money(u.due) : `<span class="badge b-paid">paid</span>`}</td><td>${ph ? esc(ph) : `<span class="sub" style="color:var(--danger)">no phone</span>`}</td>
-          <td>${f.wa10 ? chip(f.wa10, "✓ Notice sent") : ph && u && can ? `<a class="btn-red btn-sm" target="_blank" rel="noopener" href="${waLink(ph)}?text=${encodeURIComponent(fpMsg(10, sid, u, m))}" onclick="fpMark('${m}','${sid}','wa10')">📲 Final notice</a>` : can ? `<button class="btn-line btn-sm" onclick="fpMark('${m}','${sid}','wa10')">✓ Mark sent</button>` : "—"}</td></tr>`; };
+          <td>${f.wa10 ? chip(f.wa10, "✓ Notice sent") : fpPromise(f, t0) && fpPromise(f, t0).live ? `<span class="sub">not needed — pay-by date given</span>` : ph && u && can ? `<a class="btn-red btn-sm" target="_blank" rel="noopener" href="${waLink(ph)}?text=${encodeURIComponent(fpMsg(10, sid, u, m))}" onclick="fpMark('${m}','${sid}','wa10')">📲 Final notice</a>` : can ? `<button class="btn-line btn-sm" onclick="fpMark('${m}','${sid}','wa10')">✓ Mark sent</button>` : "—"}</td>
+          <td style="min-width:200px">${u ? fpPromCell(m, sid, f, can, "t_") : ""}${(()=>{ const pr = fpPromise(f, t0); return pr && pr.due && !pr.followed && can ? `<div style="margin-top:4px"><select id="fpc_t_${sid}" style="width:auto;padding:4px 6px"><option value="">📞 Call result…</option>${FP_CALL.map(x=>`<option>${esc(x)}</option>`).join("")}</select><input id="fpn_t_${sid}" placeholder="Update" style="width:120px;padding:4px 6px"><button class="btn-line btn-sm" onclick="fpCall('${m}','${sid}','t_')">Save</button></div>` : f.call && pr && pr.followed ? `<div class="sub">📞 ${esc(f.call.res)}${f.call.note ? " — " + esc(f.call.note) : ""}</div>` : ""; })()}</td></tr>`; };
       const me = o.unpaid.filter(r=>r.monthEnd);
       return `<div style="margin-top:14px;padding-top:10px;border-top:2px solid var(--line)"><h4 style="margin:0 0 6px">${sh === "Morning" ? "🌅" : "🌆"} ${sh} — ${o.unpaid.length} challan${o.unpaid.length===1?"":"s"} unpaid now${me.length ? ` <span class="sub">(🟡 ${me.length} pay at month-end)</span>` : ""}</h4>
         ${ck("gen", "Fee challans generated for " + fmtM(m))}${ck("sent", "Challans sent to all parents (WhatsApp / parents' app)")}
@@ -4648,7 +4671,7 @@ function fpHTML(m, S, shifts){
           ${o.r7.length ? `<div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Student</th><th>Due</th><th>Parent phone</th><th>WhatsApp</th><th>Call &amp; update</th></tr></thead><tbody>${o.r7.map(row7).join("")}</tbody></table></div>` : `<div class="sub">Everyone paid by the 7th ✓</div>`}`}</div>
         <div style="margin-top:12px"><b>⛔ 10th final notice — "not allowed in class from tomorrow"</b> ${t0 < fpDay(m,10) ? `<span class="sub">— the list appears on ${fmtD(fpDay(m,10))}</span>` : `<span class="sub">— ${o.r10.length} still unpaid on the 10th · the parents' app also shows them this notice</span>
           ${o.r10.some(sid=>un.has(sid) && !(fu[sid]||{}).wa10) && can ? `<button class="btn-black btn-sm" style="margin-left:6px" onclick="fpBulk('${m}','${sh}',10)">📲 Send all notices</button>` : ""}
-          ${o.r10.length ? `<div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Student</th><th>Due</th><th>Parent phone</th><th>Final notice</th></tr></thead><tbody>${o.r10.map(row10).join("")}</tbody></table></div>` : `<div class="sub">Everyone paid by the 10th ✓</div>`}`}</div>
+          ${o.r10.length ? `<div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Student</th><th>Due</th><th>Parent phone</th><th>Final notice</th><th>Parent's pay-by date</th></tr></thead><tbody>${o.r10.map(row10).join("")}</tbody></table></div>` : `<div class="sub">Everyone paid by the 10th ✓</div>`}`}</div>
         ${o.adm.length ? `<div style="margin-top:12px"><b>🆕 New admissions (joined on the 15th or later)</b><div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Student</th><th>Joined</th><th>Fee by</th><th>Status</th></tr></thead><tbody>
           ${o.adm.map(a=>`<tr><td>${fpStuCell(a.sid)}</td><td>${fmtD(a.doj)}</td><td>${fmtD(a.by)}</td><td>${a.paid ? `<span class="badge b-paid">✓ paid</span>` : `<span class="badge b-unpaid">✗ unpaid — KPI affected</span>`}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
       </div>`; }).join("")}</div>`;
@@ -4661,15 +4684,15 @@ function fpMsg(kind, sid, u, m){
 }
 function fpTick(m, sh, k, v){ const P = fpRec(m); P.chk[sh] = P.chk[sh] || {}; P.chk[sh][k] = fpStamp({v}); save(); fpRedraw(); toast(v ? "✓ Marked done" : "Marked not done"); }
 function fpMark(m, sid, k){ const P = fpRec(m); P.fu[sid] = P.fu[sid] || {}; P.fu[sid][k] = fpStamp({}); save(); setTimeout(fpRedraw, 300); }
-function fpCall(m, sid){
-  const res = $("fpc_"+sid).value, note = $("fpn_"+sid).value.trim();
+function fpCall(m, sid, tag){
+  tag = tag || ""; const res = $("fpc_"+tag+sid).value, note = $("fpn_"+tag+sid).value.trim();
   if(!res){ toast("Choose the call result"); return; }
   const P = fpRec(m); P.fu[sid] = P.fu[sid] || {}; P.fu[sid].call = fpStamp({res, note}); save(); fpRedraw(); toast("📞 Call saved");
 }
 async function fpBulk(m, sh, kind){
   const D = await fpFetch(m); if(!D || !D.stats[sh]) return;
   const o = D.stats[sh], un = new Map(o.unpaid.map(r=>[r.sid, r])), fu = ((DB.feeProc||{})[m] || {}).fu || {}, k = kind === 7 ? "wa7" : "wa10";
-  const L = (kind === 7 ? o.r7 : o.r10).filter(sid=>un.has(sid) && !(fu[sid]||{})[k]);
+  const L = (kind === 7 ? o.r7 : o.r10).filter(sid=>un.has(sid) && !(fu[sid]||{})[k] && !(kind === 10 && (fpPromise(fu[sid], todayStr())||{}).live));
   waSender(`${kind === 7 ? "🔔 Fee reminders" : "⛔ Final fee notices"} — ${sh} · ${fmtM(m)} (${L.length})`, L.map(sid=>{ const st = stuById(sid) || {};
     return {id:sid, who:st.name || "", sub:`${classLabelOf(st)} · ${money(un.get(sid).due)}`, phone:parentPhone(st), text:fpMsg(kind, sid, un.get(sid), m), onSent:()=>fpMark(m, sid, k)}; }), "fee");
 }

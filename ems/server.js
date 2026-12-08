@@ -539,7 +539,7 @@ function mergeFeeProc(cur, nw) {
     Object.entries(P.chk || {}).forEach(([sh, c]) => { if (!c || typeof c !== "object") return; const x = o.chk[sh] = o.chk[sh] || {};
       ["gen", "sent"].forEach((k) => { if (c[k] && typeof c[k] === "object") x[k] = pick(x[k], c[k]); }); });
     Object.entries(P.fu || {}).forEach(([sid, f]) => { if (!f || typeof f !== "object") return; const x = o.fu[sid] = o.fu[sid] || {};
-      ["wa7", "call", "wa10"].forEach((k) => { if (f[k] && typeof f[k] === "object") x[k] = pick(x[k], f[k]); }); }); });
+      ["wa7", "call", "wa10", "promise"].forEach((k) => { if (f[k] && typeof f[k] === "object") x[k] = pick(x[k], f[k]); }); }); });
   return out;
 }
 function keepProtected(data, role, sid) {
@@ -927,9 +927,17 @@ function noticesFor(d, kids, key) {
     .map((n) => ({ id: n.id, title: n.title, text: n.text, important: !!n.important, date: String(n.at || "").slice(0, 10), seen: !!(n.seen && n.seen[key]) }));
   /* v183: fee — 7 tareekh se reminder, 10 se "kal se class mein nahi" (sirf jab tak is mahine ka challan baqi; month-end wale nahi) */
   const m = t0.slice(0, 7), dd = +t0.slice(8, 10), { paidOn } = require("./fee-proc");
+  const FU = ((d.feeProc || {})[m] || {}).fu || {};
   if (dd >= 7) kids.forEach((st) => { if (st.feeMonthEnd) return;
+    const pr = (FU[st.id] || {}).promise;                                    // v184: parent ne tareekh di — us din tak "class mein nahi" wala notice nahi
     const f = (d.fees || []).find((x) => x && x.studentId === st.id && x.month === m && (+x.amount || 0) - (+x.arrears || 0) > 0 && !paidOn(x)); if (!f) return;
     const due = "Rs " + Math.round(bot.feeOutstanding(f)).toLocaleString("en-US"), mon = new Date(m + "-01T12:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    if (pr && pr.date && pr.date >= t0) {
+      const pd = new Date(pr.date + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      L.unshift({ id: `feep-${m}-${st.id}-${pr.date}`, title: `Fee — pay-by date ${pd}`, important: false, date: String(pr.at || "").slice(0, 10) || t0, seen: false,
+        text: `As agreed with the school office, the fee of ${st.name} for ${mon} (${due}) will be paid by ${pd}. Thank you. If you have already paid, send the receipt here in the app.` });
+      return;
+    }
     L.unshift(dd >= 10
       ? { id: `fee10-${m}-${st.id}`, title: `Fee overdue — ${st.name}`, important: true, date: `${m}-10`, seen: false,
           text: `The fee of ${st.name} for ${mon} (${due}) is still unpaid. As per the school's fee policy, ${st.name} will not be allowed to sit in class from the 11th until the fee is cleared. Please pay today or contact the office. If you have already paid, send the receipt here in the app.` }

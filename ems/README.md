@@ -1199,3 +1199,14 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
 - Data and server:
   - `DB.feeProc[month] = {chk:{shift:{gen,sent}}, fu:{studentId:{wa7, call, wa10}}}`. The server merges staff saves, newest entry wins, so Morning and Evening admins never overwrite each other.
   - Lists come from `GET /api/fee-proc?m=` (new `fee-proc.js`). Staff with a scope get only their shift.
+
+## v184 — Parent's pay-by date
+- In the fee procedure lists (7th and 10th), every unpaid student has a **📅 Pay-by date** field. The admin enters the date the parent promised, and it is saved as `fu[sid].promise = {date, note}`. **✕** removes it.
+- **Until that date:**
+  - the 10th final notice is not needed: the row shows "not needed", "Send all notices" skips the student, and the KPI counts it as done;
+  - the parents' app shows "Fee — pay-by date … as agreed with the office" instead of the "not allowed in class" notice.
+- **On or after the date, if the fee is still unpaid:**
+  - the admin's dashboard shows a purple **📅 Promised fee date reached** note with the student names;
+  - the row turns red and asks for a call;
+  - the KPI counts it as done again only once a call result is saved after the promised date;
+  - the final notice is due again, and the parents' app shows the overdue notice again.
