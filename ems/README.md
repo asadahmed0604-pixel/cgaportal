@@ -1225,3 +1225,12 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
 - KPI:
   - step 5 and a new auto item "Fee collection report submitted to the Executive" count only if submitted **by the 19th**;
   - a late or missing report scores 0 once the 20th arrives.
+
+## v186 — Syllabus tracker: one per class + subject, only the teacher's own subjects
+- A teacher now sees only the trackers of **their own subjects**: the class + subject assigned to them (Employees → Assign, or their Evening students' subjects). Hidden:
+  - trackers for subjects the teacher no longer has;
+  - previous academic years;
+  - non-teaching periods (Sports, Skill Development, Break, Assembly, Library…).
+- **No doubles.** A double period (two assignments of the same class + subject) and different spellings of the same subject count as one. Examples: "Maths" = "Mathematics" = "Mathematics (D)", and "Physics AS" = "Physics". "Additional Mathematics" stays separate.
+- If two trackers were made for the same class + subject, the teacher sees the one with more topics. The office still sees every tracker and can delete the extra.
+- "+ New tracker" and the syllabus KPI rows use the same rule.
