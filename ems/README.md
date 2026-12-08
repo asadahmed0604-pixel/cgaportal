@@ -1166,3 +1166,11 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - the year's class position;
   - **skill development from the system with progress**: the latest rating, and ↑ / ↓ compared with the first rating of the period.
   - It works for the single report card, print, ZIP and PDF. The PDF also gets a "Year at a glance" block.
+
+## v182 — Exam name per class
+- Each exam row gets **✏ Name**: every class in the exam can have its own name, e.g. FT1 / FT2 "2nd Term Exams" and O1 / O2 "Pre Mocks".
+  - The new name replaces the old one on the papers, on marks already entered, on the datesheet in the parents' app and on report cards.
+  - The exam list shows all names, e.g. "2nd Term Exams / Pre Mocks".
+- **"In the year report this exam is the"** sets Mid-term / Final / Other (`t.term`). The choice is in Create Exam and in ✏ Name.
+  - The year report places the exam by this choice, not by the name, so "2nd Term Exams" and "Pre Mocks" count as the mid-term.
+  - With no choice set, the name decides: "Mid…" = mid-term, "Final/Annual" = final.
