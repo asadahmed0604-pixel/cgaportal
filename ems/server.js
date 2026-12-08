@@ -529,6 +529,14 @@ function cleanSyllabus(x, tid, me) {
     topics: (Array.isArray(x.topics) ? x.topics : []).filter((t) => t && String(t.t || "").trim()).slice(0, 400).map((t) => ({
       id: cl(t.id, 30), t: cl(t.t, 300), m: mo(t.m), s: ["done", "part", "not"].includes(t.s) ? t.s : "", d: dt(t.d), c: cl(t.c, 1000) })) };
 }
+/* v187: inquiry se aaya "Trial" bacha — us ka koi challan poora ada ho jaye to khud Active (tareekh ke saath) */
+function trialActivate(d) {
+  if (!d || !Array.isArray(d.students)) return;
+  const { paidOn } = require("./fee-proc");
+  d.students.forEach((st) => { if (!st || st.status !== "Trial") return;
+    const f = (d.fees || []).find((x) => x && x.studentId === st.id && (+x.amount || 0) > 0 && paidOn(x)); if (!f) return;
+    st.status = "Active"; st.statusSince = pktToday(); st.trialPaidOn = paidOn(f) || pktToday(); });
+}
 /* v183: fee procedure record — har entry {v?, by, at}; jo naya (at) wo jeete, kuch mitaya nahi jata */
 function mergeFeeProc(cur, nw) {
   const out = JSON.parse(JSON.stringify(cur && typeof cur === "object" ? cur : {}));
@@ -624,9 +632,16 @@ function keepProtected(data, role, sid) {
     if (scopes.get(e.id)) e.scope = scopes.get(e.id); else delete e.scope;
   });
   if (role === "admin") {
+    const newFees = data.fees;
     data.feeReceipts = cur.feeReceipts || [];                                 // v43: fee receipts sirf fee wale dekhte hain
     const ids = new Set((data.students || []).map((st) => st.id));
     data.fees = (cur.fees || []).filter((f) => ids.has(f.studentId));       // admin ne student hataya to us ke challan bhi
+    /* v187: Coordinator (Admin) inquiry se Trial admission kare to us ka PEHLA challan — sirf naya, sirf Trial bache ka, us mahine ka koi aur challan na ho */
+    { const trial = new Set((data.students || []).filter((st) => st && st.status === "Trial").map((st) => st.id)), have = new Set(data.fees.map((f) => f.id));
+      (Array.isArray(newFees) ? newFees : []).forEach((f) => { if (!f || typeof f !== "object" || !f.id || have.has(f.id) || !trial.has(f.studentId) || !/^\d{4}-\d{2}$/.test(f.month || "")) return;
+        if (data.fees.some((x) => x.studentId === f.studentId && x.month === f.month)) return;
+        const amt = Math.round(+f.amount || 0); if (!(amt > 0) || amt > 1e6) return;
+        data.fees.push({ ...f, amount: amt, status: "Unpaid", paidDate: "", payments: [], trial: true }); have.add(f.id); }); }
     const old = new Map((cur.students || []).map((st) => [st.id, st]));
     (data.students || []).forEach((st) => {
       const o = old.get(st.id); if (!o) return;
@@ -1393,6 +1408,7 @@ const server = http.createServer(async (req, res) => {
       if (!body.force && body.baseVersion !== state.version)
         return sendJson(res, 409, `{"version":${state.version},"unlock":${JSON.stringify(ul || {})},"data":${dataFor(view, tid, auth.sid)}}`);
       const out = role === "teacher" ? teacherMerge(data, tid) : role !== "exec" ? keepProtected(data, view, auth.sid) : data;
+      trialActivate(out);                                        // v187: Trial bacha — challan poora ada → Active
       let changes = [];
       try { changes = body.force ? [] : diffData(dbNow(), out); } catch (e) { changes = ["(could not compare: " + e.message + ")"]; }
       persist({ version: state.version + 1, updatedAt: new Date().toISOString(), dataText: JSON.stringify(out) },

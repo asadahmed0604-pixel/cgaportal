@@ -24,7 +24,7 @@ function feeProcStats(d, m, today) {
   const fees = (d.fees || []).filter((f) => f && f.month === m && (+f.amount || 0) - (+f.arrears || 0) > 0);
   fees.forEach((f) => {
     const st = stu.get(f.studentId); if (!st || st.status === "Left") return;
-    const o = get(f.shift || st.shift || "Morning"), p = paidOn(f), me = !!st.feeMonthEnd;
+    const o = get(f.shift || st.shift || "Morning"), p = paidOn(f), me = !!st.feeMonthEnd || st.status === "Trial";   // v187: trial bacha 7 / 10 ki list mein nahi
     if (!p) o.unpaid.push({ sid: st.id, chNo: f.chNo || "", due: feeOutstanding(f), amount: +f.amount || 0, monthEnd: me, dueDate: f.dueDate || "" });
     if (!me && today >= day(m, 7) && (!p || p > day(m, 7))) o.r7.push(st.id);
     if (!me && today >= day(m, 10) && (!p || p > day(m, 10))) o.r10.push(st.id);
