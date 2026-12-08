@@ -1210,3 +1210,18 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - the row turns red and asks for a call;
   - the KPI counts it as done again only once a call result is saved after the promised date;
   - the final notice is due again, and the parents' app shows the overdue notice again.
+
+## v185 — Fee collection report to the Executive (before the 20th)
+- The fee procedure panel has a new checklist row per shift: **Fee collection report submitted to the Executive — before the 20th**.
+- **📄 Submit report** builds the report automatically. It includes:
+  - challans issued, fully received and %;
+  - unpaid count and total due;
+  - 7th reminders and calls, 10th notices and pay-by dates;
+  - new admissions;
+  - each unpaid student with amount, pay-by date and the last call result.
+- The admin adds remarks and presses **📤 Submit to the Executive**. It is stored in `feeProc[m].rep[shift]` (server merge, newest wins).
+- The Executive sees "Submitted by … on …" in 🎯 Staff KPIs → Fee collection procedure and opens it with **📄 View**.
+- From the 15th the admin dashboard shows a yellow **📄 Fee collection report due** note. From the 20th it turns red ("overdue").
+- KPI:
+  - step 5 and a new auto item "Fee collection report submitted to the Executive" count only if submitted **by the 19th**;
+  - a late or missing report scores 0 once the 20th arrives.

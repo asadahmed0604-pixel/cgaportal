@@ -1552,7 +1552,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v184 · 8 Dec 2026";
+const BUILD = "v185 · 8 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -4588,17 +4588,20 @@ const fpPromise = (f, t0) => { const p = f && f.promise; if(!p || !p.date) retur
 /* procedure score — har shift ke kaam (jo is waqt tak lagu hon) */
 function fpScore(m, S, shifts){
   const P = (DB.feeProc||{})[m] || {}, fu = P.fu || {}, chk = P.chk || {}, t0 = todayStr(), out = {};
-  const items = {chk:[0,0], r7:[0,0], r10:[0,0], adm:[0,0]};
+  const items = {chk:[0,0], r7:[0,0], r10:[0,0], adm:[0,0], rep:[0,0]};
   shifts.forEach(sh=>{ const o = (S && S[sh]) || {unpaid:[], r7:[], r10:[], adm:[]}, c = chk[sh] || {};
     items.chk[0] += (c.gen && c.gen.v ? 1 : 0) + (c.sent && c.sent.v ? 1 : 0); items.chk[1] += 2;
     const unp = new Set(o.unpaid.map(r=>r.sid));                         // baad mein fee de di → us ka reminder ab zaroori nahi
     o.r7.forEach(sid=>{ const f = fu[sid] || {}; items.r7[1]++; if(!unp.has(sid) || (f.wa7 && f.call && f.call.res)) items.r7[0]++; });
     o.r10.forEach(sid=>{ const f = fu[sid] || {}, pr = fpPromise(f, t0); items.r10[1]++;
       if(!unp.has(sid) || (pr ? pr.live || pr.followed : !!f.wa10)) items.r10[0]++; });   // v184: tareekh di ho → us din tak theek; guzar jaye to call
-    o.adm.forEach(a=>{ items.adm[1]++; if(a.paid) items.adm[0]++; }); });
+    o.adm.forEach(a=>{ items.adm[1]++; if(a.paid) items.adm[0]++; });
+    /* v185: fee collection report Executive ko — 20 tareekh se pehle (19 tak) */
+    { const r = (P.rep||{})[sh], on = r && r.v && String(r.at||"").slice(0,10) < fpDay(m,20);
+      if(on || t0 >= fpDay(m,20)){ items.rep[1]++; if(on) items.rep[0]++; } } });
   const pc = ([a, b]) => b ? Math.round(a*100/b) : null;
-  out.chk = pc(items.chk); out.r7 = t0 >= fpDay(m, 7) ? (items.r7[1] ? pc(items.r7) : 100) : null; out.r10 = t0 >= fpDay(m, 10) ? (items.r10[1] ? pc(items.r10) : 100) : null; out.adm = pc(items.adm);
-  out.n = items; const v = ["chk","r7","r10","adm"].map(k=>out[k]).filter(x=>x !== null);
+  out.chk = pc(items.chk); out.r7 = t0 >= fpDay(m, 7) ? (items.r7[1] ? pc(items.r7) : 100) : null; out.r10 = t0 >= fpDay(m, 10) ? (items.r10[1] ? pc(items.r10) : 100) : null; out.adm = pc(items.adm); out.rep = pc(items.rep);
+  out.n = items; const v = ["chk","r7","r10","adm","rep"].map(k=>out[k]).filter(x=>x !== null);
   out.total = v.length ? Math.round(v.reduce((a,x)=>a+x,0)/v.length) : null;
   return out;
 }
@@ -4620,6 +4623,9 @@ function fpAlert(m, S, shifts){
   const el = $("sdAlerts");
   if(el && pd.length) el.insertAdjacentHTML("afterbegin", `<div class="note" style="margin-bottom:12px;border-left-color:#7a3b8f;background:#F4EAF7">📅 <b>Promised fee date reached</b> — ${pd.map(sid=>{ const st = stuById(sid) || {}, pr = fu[sid].promise; return `<b>${esc(st.name||"")}</b> <span class="sub">(${esc(classLabelOf(st))} · promised ${fmtD(pr.date)})</span>`; }).join(", ")} — fee not received yet. Call the parent and save the result.
     <button class="btn-red btn-sm" style="margin-left:6px" onclick="$('sdFeeProc').scrollIntoView({behavior:'smooth'})">Open list ↓</button></div>`);
+  { const R = (((DB.feeProc||{})[m]||{}).rep)||{}, miss = shifts.filter(sh=>!(R[sh] && R[sh].v));    // v185
+    if(el && miss.length && t0 >= fpDay(m,15)) el.insertAdjacentHTML("afterbegin", `<div class="note" style="margin-bottom:12px;${t0 >= fpDay(m,20) ? "border-left-color:var(--danger);background:#FDECEA" : "border-left-color:#d9a400;background:#FFF6E0"}">📄 <b>Fee collection report ${t0 >= fpDay(m,20) ? "overdue" : "due"}</b> — submit the ${miss.join(" & ")} report to the Executive before ${fmtD(fpDay(m,20))}.
+      ${miss.map(sh=>`<button class="btn-red btn-sm" style="margin-left:6px" onclick="fpRepOpen('${m}','${sh}')">📄 ${sh} report</button>`).join("")}</div>`); }
   if(!el || (!p7.length && !p10.length)) return;
   el.insertAdjacentHTML("afterbegin", `<div class="note" style="margin-bottom:12px;border-left-color:var(--danger);background:#FDECEA">🔔 <b>Fee reminders due</b> —
     ${p7.length ? `<b>${p7.length}</b> student${p7.length>1?"s":""} need the 7th-day WhatsApp reminder + call` : ""}${p7.length && p10.length ? " · " : ""}${p10.length ? `<b>${p10.length}</b> need the 10th-day final notice` : ""}.
@@ -4649,6 +4655,7 @@ function fpHTML(m, S, shifts){
     ${bar("2. 7th — WhatsApp reminder + call", sc.r7, t0 < fpDay(m,7) ? `Starts on ${fmtD(fpDay(m,7))}` : `${sc.n.r7[0]} / ${sc.n.r7[1]} students done`)}
     ${bar("3. 10th — final notice (no class from the 11th)", sc.r10, t0 < fpDay(m,10) ? `Starts on ${fmtD(fpDay(m,10))}` : `${sc.n.r10[0]} / ${sc.n.r10[1]} notices sent`)}
     ${bar("4. New admissions (15th or later) — fee within 3 days", sc.adm, sc.n.adm[1] ? `${sc.n.adm[0]} / ${sc.n.adm[1]} paid` : "None this month")}
+    ${bar("5. Fee collection report to the Executive — before the 20th", sc.rep, sc.n.rep[1] ? `${sc.n.rep[0]} / ${sc.n.rep[1]} submitted on time` : `Due before ${fmtD(fpDay(m,20))}`)}
     ${shifts.map(sh=>{ const o = S[sh], c = (P.chk||{})[sh] || {}, un = new Map(o.unpaid.map(r=>[r.sid, r]));
       const ck = (k, lab) => `<div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)"><span style="font-size:1.2rem">${c[k] ? (c[k].v ? "✅" : "❌") : "⬜"}</span>
         <div style="flex:1"><b>${lab}</b>${c[k] ? `<div class="sub">${c[k].v ? "Done" : "Not done"} — ${esc(c[k].by||"")} · ${fmtD(String(c[k].at||"").slice(0,10))}</div>` : ""}</div>
@@ -4666,6 +4673,11 @@ function fpHTML(m, S, shifts){
       const me = o.unpaid.filter(r=>r.monthEnd);
       return `<div style="margin-top:14px;padding-top:10px;border-top:2px solid var(--line)"><h4 style="margin:0 0 6px">${sh === "Morning" ? "🌅" : "🌆"} ${sh} — ${o.unpaid.length} challan${o.unpaid.length===1?"":"s"} unpaid now${me.length ? ` <span class="sub">(🟡 ${me.length} pay at month-end)</span>` : ""}</h4>
         ${ck("gen", "Fee challans generated for " + fmtM(m))}${ck("sent", "Challans sent to all parents (WhatsApp / parents' app)")}
+        ${(()=>{ const r = (P.rep||{})[sh], late = r && r.v && String(r.at||"").slice(0,10) >= fpDay(m,20), over = !(r && r.v) && t0 >= fpDay(m,20);
+          return `<div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)"><span style="font-size:1.2rem">${r && r.v ? (late ? "🟠" : "✅") : over ? "❌" : "⬜"}</span>
+          <div style="flex:1"><b>Fee collection report submitted to the Executive</b> <span class="sub">— before ${fmtD(fpDay(m,20))}</span>
+            <div class="sub">${r && r.v ? `Submitted by ${esc(r.by||"")} · ${fmtD(String(r.at||"").slice(0,10))}${late ? " — late" : ""}` : over ? "<b style='color:var(--danger)'>Not submitted — deadline passed</b>" : "Not submitted yet"}</div></div>
+          ${r && r.v ? `<button class="btn-line btn-sm" onclick="fpRepView('${m}','${sh}')">📄 View</button>` : ""}${can && ROLE !== "exec" ? `<button class="${r && r.v ? "btn-line" : "btn-red"} btn-sm" onclick="fpRepOpen('${m}','${sh}')">${r && r.v ? "Resubmit" : "📄 Submit report"}</button>` : ""}</div>`; })()}
         <div style="margin-top:10px"><b>🔔 7th reminder — WhatsApp + call</b> ${t0 < fpDay(m,7) ? `<span class="sub">— the list appears on ${fmtD(fpDay(m,7))}</span>` : `<span class="sub">— ${o.r7.length} student${o.r7.length===1?"":"s"} had not paid by the 7th</span>
           ${o.r7.some(sid=>un.has(sid) && !(fu[sid]||{}).wa7) && can ? `<button class="btn-black btn-sm" style="margin-left:6px" onclick="fpBulk('${m}','${sh}',7)">📲 Send all reminders</button>` : ""}
           ${o.r7.length ? `<div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>Student</th><th>Due</th><th>Parent phone</th><th>WhatsApp</th><th>Call &amp; update</th></tr></thead><tbody>${o.r7.map(row7).join("")}</tbody></table></div>` : `<div class="sub">Everyone paid by the 7th ✓</div>`}`}</div>
@@ -4681,6 +4693,41 @@ function fpMsg(kind, sid, u, m){
   return kind === 7
     ? `Dear Parent,\nThis is a reminder from ${A} that the fee of ${nm} (${classLabelOf(st)}) for ${fmtM(m)} — ${money(u.due)} — is still unpaid${u.dueDate ? ` (due ${fmtD(u.dueDate)})` : ""}. Kindly pay it at the earliest. If you have already paid, please send the receipt in the parents' app.\nThank you.`
     : `Dear Parent,\nThe fee of ${nm} (${classLabelOf(st)}) for ${fmtM(m)} — ${money(u.due)} — is still unpaid. As per the school's fee policy, from ${t11} ${nm} will not be allowed to sit in class until the fee is cleared. Please pay today or contact the office.\n${A}`;
+}
+/* v185: fee collection report — admin bana kar Executive ko submit karta hai (feeProc[m].rep[shift] = {v, by, at, note, text}) */
+async function fpRepText(m, sh){
+  const D = await fpFetch(m, true), o = (D && D.stats[sh]) || {unpaid:[], r7:[], r10:[], adm:[]}, F = feeTrack(m, [sh]), fu = ((DB.feeProc||{})[m] || {}).fu || {}, t0 = todayStr();
+  const nm = sid => { const st = stuById(sid) || {}; return `${st.name || "?"} (${classLabelOf(st)})`; };
+  const L = [`FEE COLLECTION REPORT — ${sh} · ${fmtM(m)}`, `Prepared ${fmtD(t0)} by ${myName() || ROLE_LABEL}`, "",
+    F && F.issued ? `Challans issued: ${F.issued} · fully received: ${F.now} (${F.pct}%) · still unpaid: ${F.issued - F.now}` : `Challans: ${o.unpaid.length} unpaid`,
+    `Unpaid now: ${o.unpaid.length}${o.unpaid.filter(r=>r.monthEnd).length ? ` (of which ${o.unpaid.filter(r=>r.monthEnd).length} pay at month-end)` : ""} · total due ${money(o.unpaid.reduce((a,r)=>a + (+r.due||0), 0))}`, "",
+    `7th reminders: ${o.r7.length} students · WhatsApp sent ${o.r7.filter(s=>(fu[s]||{}).wa7).length} · calls ${o.r7.filter(s=>((fu[s]||{}).call||{}).res).length}`,
+    `10th final notices: ${o.r10.length} students · sent ${o.r10.filter(s=>(fu[s]||{}).wa10).length} · pay-by dates given ${o.r10.filter(s=>(fu[s]||{}).promise && fu[s].promise.date).length}`,
+    o.adm.length ? `New admissions (15th+): ${o.adm.length} · paid ${o.adm.filter(a=>a.paid).length}` : "", "", "UNPAID STUDENTS:",
+    ...(o.unpaid.length ? o.unpaid.map((r,i)=>{ const f = fu[r.sid] || {}, pr = f.promise && f.promise.date ? ` · pay-by ${fmtD(f.promise.date)}` : "", c = f.call && f.call.res ? ` · call: ${f.call.res}${f.call.note ? " — " + f.call.note : ""}` : "";
+      return `${i+1}. ${nm(r.sid)} — ${money(r.due)}${r.monthEnd ? " · month-end" : ""}${pr}${c}`; }) : ["None ✓"])];
+  return L.filter((x,i)=>x !== "" || L[i-1] !== "").join("\n");
+}
+async function fpRepOpen(m, sh){
+  const txt = await fpRepText(m, sh), r = ((DB.feeProc||{})[m]||{}).rep, old = r && r[sh];
+  openModal(`<h3>📄 Fee collection report — ${sh} · ${fmtM(m)}</h3>
+    <p class="sub" style="margin-bottom:8px">Made from the challans and the reminder / call records. Add your remarks, then <b>Submit to the Executive</b> — due before ${fmtD(fpDay(m,20))}.</p>
+    <pre style="white-space:pre-wrap;background:var(--soft,#F4F7F8);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:46vh;overflow:auto;font-size:.82rem">${esc(txt)}</pre>
+    <div class="field"><label>Remarks for the Executive</label><textarea id="fpr_note" rows="3" placeholder="e.g. 3 parents promised to pay by the 15th; 1 family has a fee concession request">${esc((old && old.note) || "")}</textarea></div>
+    <div class="modal-foot"><button class="btn-line" onclick="closeModal()">Cancel</button><button class="btn-red" onclick="fpRepSubmit('${m}','${sh}')">📤 Submit to the Executive</button></div>`, true);
+  window._fpRepTxt = txt;
+}
+function fpRepSubmit(m, sh){
+  const P = fpRec(m); P.rep = P.rep || {}; P.rep[sh] = fpStamp({v:true, note:$("fpr_note").value.trim().slice(0, 2000), text:String(window._fpRepTxt||"").slice(0, 20000)});
+  save(); closeModal(); fpRedraw(); toast(`📤 ${sh} fee collection report submitted`);
+}
+function fpRepView(m, sh){
+  const r = (((DB.feeProc||{})[m]||{}).rep||{})[sh]; if(!r) return;
+  openModal(`<h3>📄 Fee collection report — ${sh} · ${fmtM(m)}</h3>
+    <p class="sub" style="margin-bottom:8px">Submitted by <b>${esc(r.by||"")}</b> on ${fmtD(String(r.at||"").slice(0,10))}${String(r.at||"").slice(0,10) >= fpDay(m,20) ? ` <b style="color:var(--danger)">(after the 20th)</b>` : ""}</p>
+    ${r.note ? `<div class="note" style="margin-bottom:8px"><b>Remarks:</b> ${esc(r.note)}</div>` : ""}
+    <pre style="white-space:pre-wrap;background:var(--soft,#F4F7F8);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:56vh;overflow:auto;font-size:.82rem">${esc(r.text||"")}</pre>
+    <div class="modal-foot"><button class="btn-line" onclick="closeModal()">Close</button></div>`, true);
 }
 function fpTick(m, sh, k, v){ const P = fpRec(m); P.chk[sh] = P.chk[sh] || {}; P.chk[sh][k] = fpStamp({v}); save(); fpRedraw(); toast(v ? "✓ Marked done" : "Marked not done"); }
 function fpMark(m, sid, k){ const P = fpRec(m); P.fu[sid] = P.fu[sid] || {}; P.fu[sid][k] = fpStamp({}); save(); setTimeout(fpRedraw, 300); }
@@ -4698,7 +4745,8 @@ async function fpBulk(m, sh, kind){
 }
 /* Executive: staff KPI sheet mein procedure ke 4 items khud score (Dec 2026 se) */
 const FP_ITEMS = [["fp_chk","Fee challans generated & sent","Ticked in the fee procedure checklist"],["fp_r7","7th — WhatsApp reminder + call to every unpaid","100% of the 7th list"],
-  ["fp_r10","10th — final notice to every unpaid","100% of the 10th list"],["fp_adm","New admissions (15th+) — fee within 3 days","Every new admission"]];
+  ["fp_r10","10th — final notice to every unpaid","100% of the 10th list"],["fp_adm","New admissions (15th+) — fee within 3 days","Every new admission"],
+  ["fp_rep","Fee collection report submitted to the Executive","Before the 20th"]];
 async function staffFeeProcSync(){
   if(ROLE !== "exec" || !DB.staffKpis) return;
   const cm = thisMonth(); if(cm < FEE_PROC_FROM) return;

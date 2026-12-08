@@ -538,6 +538,8 @@ function mergeFeeProc(cur, nw) {
     const o = out[m] = out[m] || {}; o.chk = o.chk || {}; o.fu = o.fu || {};
     Object.entries(P.chk || {}).forEach(([sh, c]) => { if (!c || typeof c !== "object") return; const x = o.chk[sh] = o.chk[sh] || {};
       ["gen", "sent"].forEach((k) => { if (c[k] && typeof c[k] === "object") x[k] = pick(x[k], c[k]); }); });
+    o.rep = o.rep || {};                                                     // v185: fee collection report (shift-wise)
+    Object.entries(P.rep || {}).forEach(([sh, r]) => { if (r && typeof r === "object") o.rep[sh] = pick(o.rep[sh], r); });
     Object.entries(P.fu || {}).forEach(([sid, f]) => { if (!f || typeof f !== "object") return; const x = o.fu[sid] = o.fu[sid] || {};
       ["wa7", "call", "wa10", "promise"].forEach((k) => { if (f[k] && typeof f[k] === "object") x[k] = pick(x[k], f[k]); }); }); });
   return out;
