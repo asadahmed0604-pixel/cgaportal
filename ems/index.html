@@ -142,6 +142,7 @@ tr:hover td{background:var(--soft)}
 .b-graduate{background:var(--ok-tint);color:var(--ok);border:1px solid var(--ok)}
 .b-left{background:var(--danger);color:#fff}
 .b-freeze{background:#e3e3e3;color:#444}
+.b-trial{background:#F4EAF7;color:#7a3b8f}
 .b-paid{background:var(--ok-tint);color:var(--ok);border:1px solid var(--ok)}
 .b-unpaid{background:var(--danger);color:#fff}
 .b-P{background:var(--black);color:#fff}
@@ -680,7 +681,7 @@ label.chk input{width:auto}
     <div class="field"><label>Class</label><select id="stuFCourse" onchange="renderStudents()"><option value="">All Classes</option></select></div>
     <div class="field"><label>Shift</label><select id="stuFShift" onchange="renderStudents()"><option value="">All Shifts</option><option>Morning</option><option>Evening</option></select></div>
     <div class="field"><label>Month (blank = all)</label><input type="month" id="stuFMonth" onchange="renderStudents()"></div>
-    <div class="field"><label>Status</label><select id="stuFStatus" onchange="renderStudents()"><option value="">All</option><option>Active</option><option>Graduate</option><option>Left</option><option>Freeze</option></select></div>
+    <div class="field"><label>Status</label><select id="stuFStatus" onchange="renderStudents()"><option value="">All</option><option>Active</option><option>Trial</option><option>Graduate</option><option>Left</option><option>Freeze</option></select></div>
   </div>
   <div class="cards">
     <div class="card"><div class="k">Total Students</div><div class="v" id="sTotal">0</div><div class="hint" id="sTotalHint"></div></div>
@@ -1552,7 +1553,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v186 · 8 Dec 2026";
+const BUILD = "v187 · 8 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -1774,7 +1775,15 @@ DB.txns.forEach(t=>{
   if(!t.status)   t.status   = "Paid";
 });
 
+/* v187: Trial bacha — challan poora ada (Paid, kuch baqi nahi) → Active; server bhi yehi karta hai */
+function trialActivate(){
+  (DB.students||[]).forEach(st=>{ if(st.status !== "Trial") return;
+    const f = (DB.fees||[]).find(x=>x.studentId===st.id && +x.amount > 0 && x.status === "Paid" && !feeOutstanding(x)); if(!f) return;
+    st.status = "Active"; st.statusSince = todayStr(); st.trialPaidOn = (feePays(f).map(p=>p.date).sort().pop()) || f.paidDate || todayStr();
+    toast(`✅ ${st.name} — first fee paid, now Active`); });
+}
 function save(){
+  try{ trialActivate(); }catch(e){}
   if(SERVER){ queuePush(); return; }
   if(!storageOK){ toast("⚠ Warning: data is not saved in this preview. Download the file and open it on a laptop."); return; }
   try{ localStorage.setItem("schoolAcademyDB", JSON.stringify(DB)); }
@@ -2121,8 +2130,8 @@ function inMonth(s, m, RM){
 }
 /* v174: Freeze — us din se bacha attendance / class lists / tests mein nahi aata, mark nahi ho sakta (purana record wese hi rehta hai).
    statusSince na ho (purana freeze) to hamesha frozen. */
-const frozenOn = (s, d) => !!s && s.status === "Freeze" && (!s.statusSince || String(s.statusSince).slice(0,10) <= String(d||todayStr()).slice(0,10));
-const frozenTxt = s => s.statusSince ? `frozen since ${fmtD(String(s.statusSince).slice(0,10))}` : "frozen";
+const frozenOn = (s, d) => !!s && (s.status === "Trial" || (s.status === "Freeze" && (!s.statusSince || String(s.statusSince).slice(0,10) <= String(d||todayStr()).slice(0,10))));   // v187: Trial bhi abhi active nahi
+const frozenTxt = s => s.status === "Trial" ? "on trial — not active until the first fee is paid" : s.statusSince ? `frozen since ${fmtD(String(s.statusSince).slice(0,10))}` : "frozen";
 function activeIn(s, m, RM){
   RM = RM || rosterMonths();
   if(s.joinMonth && m < s.joinMonth) return false;
@@ -3083,7 +3092,7 @@ function openStudentForm(id, prefill){
       <div class="field fee-only" id="f_feeWrap"><label id="f_feeLbl">Monthly Fee (Rs)</label><input type="number" id="f_fee" value="${s.monthlyFee||""}" placeholder="e.g. 3000">
         <label class="chk" style="margin-top:6px" title="Highlighted case — not counted in the 'fee 100% by the 20th' staff KPI"><input type="checkbox" id="f_feeEnd" ${s.feeMonthEnd ? "checked" : ""}> 🟡 Pays at month end</label></div>
       <div class="field"><label>Class Teacher (overall)</label><select id="f_teacher"><option value="">— No teacher —</option>${teachers.map(t=>`<option value="${t.id}" ${s.teacherId===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select></div>
-      <div class="field"><label>Status</label><select id="f_status">${["Active","Graduate","Left","Freeze"].map(x=>`<option ${s.status===x?"selected":""}>${x}</option>`).join("")}</select></div>
+      <div class="field"><label>Status</label><select id="f_status" ${pendingInq ? "disabled title='New admission from an inquiry — on trial until the first fee is paid'" : ""}>${["Active","Trial","Graduate","Left","Freeze"].map(x=>`<option ${(pendingInq ? "Trial" : s.status)===x?"selected":""}>${x}</option>`).join("")}</select>${pendingInq ? `<div class="sub">🧪 On <b>trial</b> until the first fee challan is paid — then active automatically. A challan is generated now.</div>` : ""}</div>
       <div class="field"><label>Student Photo</label><input type="file" id="f_photo" accept="image/*" onchange="pickPhoto(this)"><div id="photoPrev" style="margin-top:6px">${photoTemp?`<img class="avatar-lg" src="${photoTemp}">`:""}</div></div>
     </div>
     <div class="field"><label>Address</label><textarea id="f_addr" rows="2">${esc(s.address||"")}</textarea></div>
@@ -3297,7 +3306,7 @@ function saveStudent(id){
     course2: $("f_shift").value === "Evening" && $("f_course2") && $("f_course2").value !== $("f_course").value ? $("f_course2").value : "",
     monthlyFee:$("f_fee").value||0, feeMonthEnd: !!($("f_feeEnd") && $("f_feeEnd").checked), teacherId:$("f_teacher").value,
     subjects: subjDraft.map(x=>({...x})), groupOverride: grpOverride, mode:$("f_mode").value,
-    status:$("f_status").value, photo:photoTemp
+    status: !id && pendingInq ? "Trial" : $("f_status").value, photo:photoTemp
   };
   if(data.shift==="Evening"){
     const t = data.subjects.reduce((a,x)=>a+(+x.fee||0),0);
@@ -3321,8 +3330,11 @@ function saveStudent(id){
     if(reg > 0) data.regFee = {amt:reg, month:wm()};   // v46: sirf joining ke mahine ka challan
     DB.students.push(data);
     const fx = DB.fees.find(x=>x.studentId===data.id && x.month===wm()); if(fx) addRegFee(fx, data);
+    const fromInq = !!pendingInq;
     inqConverted(data);
-    toast("Enrolled — Reg No: " + data.regNo);
+    if(fromInq || data.status === "Trial"){ data.trialSince = todayStr(); const f = trialChallan(data); if(f) data.trialCh = f.chNo;
+      toast(`🧪 Enrolled on trial — Reg No: ${data.regNo}${f ? ` · challan ${f.chNo} (${money(f.amount)}) generated — the student becomes Active when it is paid` : " · no fee set, so no challan — add the monthly fee"}`); }
+    else toast("Enrolled — Reg No: " + data.regNo);
   }
   /* v148: doosri shift ka record bhi — wohi Reg No (app dono ko aik hi bacha samajhta hai) */
   if(both){
@@ -3459,7 +3471,7 @@ function openProfile(id){
       </div>
       <div style="min-width:170px">
         <label>Change Status</label>
-        <select onchange="changeStatus('${id}',this.value)">${["Active","Graduate","Left","Freeze"].map(x=>`<option ${s.status===x?"selected":""}>${x}</option>`).join("")}</select>
+        <select onchange="changeStatus('${id}',this.value)">${["Active","Trial","Graduate","Left","Freeze"].map(x=>`<option ${s.status===x?"selected":""}>${x}</option>`).join("")}</select>
         <button class="btn-black btn-sm" style="margin-top:10px;width:100%" onclick="closeModal();openReportCard('${id}')">🎓 Report Card</button>
         ${IS_TEACHER ? "" : `<button class="btn-line btn-sm" style="margin-top:8px;width:100%" onclick="openPromote('${id}')">⬆ Promote to new class</button>`}
         ${!IS_TEACHER && hiddenMarks(s).length ? `<div class="note" style="margin-top:8px;border-left:4px solid var(--danger)"><b>${hiddenMarks(s).length} marks hidden</b> — subject${hiddenSubj(s).length>1?"s":""} not in this student's list: ${hiddenSubj(s).map(esc).join(", ")}
@@ -5606,6 +5618,19 @@ function openBulkChallan(){
       <button class="btn-red" onclick="runBulkChallan()">Generate Challans</button>
     </div>`);
 }
+/* v187: trial bache ka pehla challan (joining ke mahine ka qaida, registration fee samait) — admin bhi bana sakta hai (server sirf Trial bachon ke naye challan leta hai) */
+function trialChallan(s){
+  const m = wm(); if(DB.fees.some(f=>f.studentId===s.id && f.month===m)) return null;
+  const full = studentFee(s); if(!full && !(s.regFee && +s.regFee.amt > 0)) return null;
+  const jf = joinFee(s, m, full), amt = jf.amt, k = full ? amt/full : 1;
+  const due = new Date(Date.parse((s.doj || todayStr()) + "T12:00:00Z") + 3*864e5).toISOString().slice(0,10);
+  const f = {id:uid(), chNo:"CH-"+String(DB.counters.ch++).padStart(5,"0"), studentId:s.id, month:m, tuition:amt, items:[], amount:amt,
+    subjects:(s.subjects||[]).map(x=>({name:x.name, fee:Math.round((+x.fee||0)*k), teacherId:x.teacherId||""})), ...(jf.j ? {joinNote:jf.note, fullFee:full} : {}),
+    course:s.course, group:groupOf(s), dueDate:due, status:"Unpaid", shift:s.shift, paidDate:"", trial:true};
+  addRegFee(f, s);
+  if(!(+f.amount > 0)) return null;
+  DB.fees.push(f); return f;
+}
 function runBulkChallan(){
   const m = $("bc_month").value || wm();
   const sh = $("bc_shift").value, due = $("bc_due").value||"";
@@ -6841,7 +6866,7 @@ function renderInquiries(){
       <td class="sub" style="max-width:240px">${last ? `${fmtD(last.d)}${last.by?` · ${esc(last.by)}`:""}: ${esc(last.note||last.stage)}` : esc(i.detail||"—")}<br>${i.log.length?`<a href="#" onclick="openInqLog('${i.id}');return false">${i.log.length} entries</a>`:""}</td>
       <td style="white-space:nowrap">
         <button class="btn-black btn-sm" onclick="openInqLog('${i.id}')">Log</button>
-        ${INQ_OPEN(i.stage) ? `<button class="btn-red btn-sm" onclick="inqToStudent('${i.id}')">Enroll</button>` : ""}
+        ${INQ_OPEN(i.stage) && inqCanEnroll() ? `<button class="btn-red btn-sm" onclick="inqToStudent('${i.id}')">Enroll (trial)</button>` : ""}
         <button class="btn-line btn-sm" onclick="openInqForm('${i.id}')">Edit</button>
         <button class="btn-danger btn-sm" onclick="delInq('${i.id}')">Delete</button>
       </td></tr>`;
@@ -7004,7 +7029,10 @@ function delInq(id){
     ()=>{ DB.inquiries=DB.inquiries.filter(x=>x.id!==id); save(); renderInquiries(); toast("Inquiry deleted"); });
 }
 let pendingInq = null;      // jis inquiry se student form khula — save par "Converted"
+/* v187: inquiry se admission sirf Coordinator (Admin login) / Executive — bacha "Trial" par, challan foran; pehla challan poora ada → server khud Active karta hai */
+const inqCanEnroll = () => ROLE === "admin" || ROLE === "exec";
 function inqToStudent(id){
+  if(!inqCanEnroll()){ toast("Only the coordinator can enroll an inquiry"); return; }
   const i = DB.inquiries.find(x=>x.id===id);
   openStudentForm(null, {_inq:id, name:i.name, phone:i.phone, course:i.course, shift:i.shift||"", mode:i.mode||"Onsite", monthlyFee:i.fee||"", address:(i.city||"")+(i.area?(", "+i.area):"")});
 }

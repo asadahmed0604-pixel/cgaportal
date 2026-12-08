@@ -1234,3 +1234,11 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
 - **No doubles.** A double period (two assignments of the same class + subject) and different spellings of the same subject count as one. Examples: "Maths" = "Mathematics" = "Mathematics (D)", and "Physics AS" = "Physics". "Additional Mathematics" stays separate.
 - If two trackers were made for the same class + subject, the teacher sees the one with more topics. The office still sees every tracker and can delete the extra.
 - "+ New tracker" and the syllabus KPI rows use the same rule.
+
+## v187 — New admissions from inquiries go on Trial
+- **Inquiries → Enroll (trial)** is shown only to the **coordinator (Admin login)** and the Executive. Fee Admin and teachers don't see it.
+- The enrolled student gets status **Trial**: the status box is locked, and a note explains it. In the same step the **first fee challan is generated**: the joining-month fee rule plus any registration fee, due 3 days after joining.
+  - The Admin login has no fee data, so the server accepts a new challan from the coordinator only for a **Trial** student, only if that student has no other challan that month, and always saved as Unpaid.
+- A Trial student is **not active**: not counted in active students, not listed in attendance, class attendance, tests or teachers' lists, and not on the 7th / 10th fee lists.
+- When the trial challan is **fully paid**, the student becomes **Active** automatically (app and server), with `statusSince` / `trialPaidOn`.
+- "Trial" is also in the status filters and the profile status menu (purple badge).
