@@ -1552,7 +1552,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v185 · 8 Dec 2026";
+const BUILD = "v186 · 8 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -9186,9 +9186,9 @@ function caKpiRow(tid, m){
 }
 function syKpiRows(tid, m){
   const yr = syMonths(syYearNow()).includes(m) ? syYearNow() : null;
-  const L = syList().filter(x=>x.tid === tid && (!yr || !x.year || x.year === yr));
-  const want = syChoices().filter(c=>c.tid === tid);
-  const missing = want.filter(c=>!L.some(x=>(x.shift||"Morning") === c.shift && x.course === c.course && keyify(x.subject) === keyify(c.subject)));
+  const want = syChoices().filter(c=>c.tid === tid), L = [];
+  syList().filter(x=>x.tid === tid && (!yr || !x.year || x.year === yr) && want.some(c=>sySame(c, x))).forEach(x=>{ const i = L.findIndex(y=>sySame(y, x)); if(i < 0) L.push(x); else if((x.topics||[]).length > (L[i].topics||[]).length) L[i] = x; });   // v186: apne subject, aik class + subject aik
+  const missing = want.filter(c=>!L.some(x=>sySame(c, x)));
   const n = L.length + missing.length;
   const set = L.filter(x=>{ const t = (x.targets||{})[m]; return t && (String(t.text||"").trim() || (t.files||[]).length); });
   const nm = x => `${x.course} ${x.subject}`;
@@ -10160,11 +10160,27 @@ function syStats(x, m){
   const due = T.filter(t=>t.m && t.m <= (m || thisMonth()));
   return {n:T.length, pct:T.length ? Math.round(cov(T)*100/T.length) : 0, onTrack:due.length ? Math.round(cov(due)*100/due.length) : null, due:due.length, done:T.filter(t=>t.s==="done").length};
 }
-function syMine(){ return IS_TEACHER ? syList().filter(x=>x.tid===MY_TID) : syList(); }
+/* v186: teacher ko sirf APNE subject ke trackers — is saal ke, jo class + subject abhi us ke paas hai (Assign / Evening subjects), aur aik class + subject ka aik hi
+   (milte julte naam — "Physics" / "Physics AS", double period wali assignments — aik gine jate hain; do bane hon to jis mein zyada kaam wo) */
+const SY_SKIP = /^(skill\s*dev|sports?|games?|pt|break|lunch|assembly|library|free|prayer|recess|activity)/i;
+const SY_SYN = {math:"mathematics", maths:"mathematics", eng:"english", englishlanguage:"english", bio:"biology", chem:"chemistry", phy:"physics", phys:"physics",
+  cs:"computerscience", comp:"computerscience", computer:"computerscience", computers:"computerscience", isl:"islamiyat", islamiat:"islamiyat", islamic:"islamiyat", islamicstudies:"islamiyat",
+  pst:"pakistanstudies", pakstudies:"pakistanstudies", econ:"economics", eco:"economics", acc:"accounting", accounts:"accounting", bs:"businessstudies", business:"businessstudies"};
+/* subject ki pehchan: "(D)" jaisa code, "AS / A2 / O Level / IGCSE" hata kar, chhote naam poore (Maths = Mathematics) — "Additional Mathematics" alag hi rehta hai */
+const syKey = x => { const k = keyify(String(x||"").replace(/\([^)]*\)/g, " ").replace(/\b(as|a2|a\s*level|o\s*level|igcse)\b/gi, " ")); return SY_SYN[k] || k; };
+const sySame = (a, b) => (a.shift||"Morning") === (b.shift||"Morning") && a.course === b.course && syKey(a.subject) === syKey(b.subject);
+function syMine(){
+  if(!IS_TEACHER) return syList();
+  const yr = syYearNow(), C = syChoices();
+  const L = syList().filter(x=>x.tid===MY_TID && (!x.year || x.year === yr) && C.some(c=>sySame(c, x)));
+  const out = [];
+  L.forEach(x=>{ const i = out.findIndex(y=>sySame(y, x)); if(i < 0) out.push(x); else if((x.topics||[]).length > (out[i].topics||[]).length) out[i] = x; });
+  return out;
+}
 /* v163: Morning AUR Evening — class + subject: Employees → Assign se, aur Evening mein bache ke subject par laga teacher bhi */
 function syChoices(){
-  const out = [], add = (sh, c, sub, tid) => { if(!["Morning","Evening"].includes(sh) || !String(sub||"").trim() || !tid) return;
-    if(!out.some(w=>w.shift===sh && w.course===c && keyify(w.subject)===keyify(sub) && w.tid===tid)) out.push({shift:sh, course:c, subject:sub, tid}); };
+  const out = [], add = (sh, c, sub, tid) => { sub = String(sub||"").trim(); if(!["Morning","Evening"].includes(sh) || !sub || !tid || SY_SKIP.test(sub)) return;
+    if(!out.some(w=>w.tid===tid && sySame(w, {shift:sh, course:c, subject:sub}))) out.push({shift:sh, course:c, subject:sub, tid}); };     // v186: double period / milta julta naam — aik
   DB.employees.forEach(e=>{ if(IS_TEACHER && e.id !== MY_TID) return; (e.assignments||[]).forEach(a=>add(a.shift, a.course, a.subject, e.id)); });
   DB.students.forEach(st=>{ if(st.shift !== "Evening" || st.status === "Left") return;
     (st.subjects||[]).forEach(x=>{ if(x.teacherId && (!IS_TEACHER || x.teacherId === MY_TID)) classesOf(st).forEach(c=>add("Evening", c, x.name, x.teacherId)); }); });
@@ -10271,7 +10287,7 @@ function syResSave(){
 function syResEdit(i){ const x = syCur(), r = x && (x.resources||[])[i]; if(!r) return; window._sy.res = {...structuredClone(r), i}; window._sy.resFresh = true; renderSyllabus(); const t = $("syr_t"); if(t) t.scrollIntoView({block:"center"}); }
 function syResDel(i){ const x = syCur(), r = x && (x.resources||[])[i]; if(!r || !confirm(`Delete "${r.title}"?`)) return; x.resources.splice(i, 1); save(); renderSyllabus(); }
 function syNew(){
-  const C = syChoices().filter(c=>!syList().some(x=>(x.shift||"Morning")===c.shift && x.course===c.course && keyify(x.subject)===keyify(c.subject) && x.tid===c.tid));
+  const C = syChoices().filter(c=>!syList().some(x=>x.tid===c.tid && (!x.year || x.year === syYearNow()) && sySame(x, c)));
   if(!C.length){ toast(IS_TEACHER ? "Every class & subject assigned to you already has a tracker (or none is assigned — ask the admin: Employees → Edit → Assign)" : "No class & subject assignments without a tracker"); return; }
   openModal(`<h3>📚 New syllabus tracker</h3>
     <div class="field"><label>Class · subject${IS_TEACHER ? "" : " · teacher"}</label><select id="sy_new">${C.map((c,i)=>`<option value="${i}">${c.shift === "Evening" ? "🌆" : "🌅"} ${esc(c.course)} · ${esc(c.subject)} (${c.shift})${IS_TEACHER ? "" : " — " + esc((empById(c.tid)||{}).name||"")}</option>`).join("")}</select></div>
