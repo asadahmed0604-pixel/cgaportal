@@ -382,6 +382,13 @@ function teacherMerge(data, tid) {
   const tests = curTests.filter((t) => !testOwn(t, tid, cls))
     .concat(arr(data.tests).filter((t) => testOwn(t, tid, cls) && (!curById.has(t.id) || testOwn(curById.get(t.id), tid, cls)))
       .map((t) => { const o = curById.get(t.id), x = { ...t }; delete x.marksDue; if (o && o.marksDue) x.marksDue = o.marksDue; return x; }));   // v93: deadline sirf admin
+  /* v181: exam paper (admin ka banaya) — paper ka teacher sirf syllabus likh / badal sakta hai */
+  { const newT = new Map(arr(data.tests).map((t) => [t.id, t]));
+    const paperMine = (t) => t.examId && cls.has(t.shift + "|" + t.course) && (t.teacherId === tid || !t.teacherId || asgCovers(me, t.shift, t.course, t.subject));
+    tests.forEach((t, i) => { if (testOwn(t, tid, cls) || !paperMine(t)) return; const n = newT.get(t.id);
+      if (!n || typeof n.syllabus !== "string" && n.syllabus !== undefined) return;
+      const v = String(n.syllabus || "").trim().slice(0, 4000); if (v === String(t.syllabus || "")) return;
+      const x = { ...t, sylAt: new Date().toISOString(), sylBy: tid }; if (v) x.syllabus = v; else delete x.syllabus; tests[i] = x; }); }
   const outIds = new Set(tests.map((t) => t.id));
   const gone = new Set(curTests.filter((t) => !outIds.has(t.id)).map((t) => t.id));        // teacher ne apna test hataya
   const testOf = new Map(tests.map((t) => [t.id, t]));
@@ -881,6 +888,21 @@ function timetableFor(d, st) {
   });
   return { course: cls.join(" + "), shift: sh, days };
 }
+/* v181: exam datesheet + syllabus — office ne "publish" kiya ho (t.pub); har bache ki class + subjects ke papers; exam khatam hone ke 3 din baad tak */
+function examsFor(d, kids) {
+  const t0 = pktToday(), lim = new Date(Date.parse(t0 + "T12:00:00Z") - 3 * 864e5).toISOString().slice(0, 10), { takesSubj } = require("./student-report");
+  const out = [];
+  kids.forEach((st) => {
+    const by = {};
+    (d.tests || []).forEach((t) => { if (!t || !t.examId || !t.pub || !stuIn(st, t.shift, t.course) || !takesSubj(st, t.subject)) return;
+      (by[t.examId] = by[t.examId] || []).push(t); });
+    Object.values(by).forEach((L) => { L.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      if (String(L[L.length - 1].date) < lim) return;
+      out.push({ child: st.id, name: st.name, exam: L[0].examName || L[0].name, course: L[0].course,
+        papers: L.map((t) => ({ date: t.date, subject: t.subject || t.name, total: +t.total || 0, syllabus: t.syllabus || "" })) }); });
+  });
+  return out.sort((a, b) => String(a.papers[0].date).localeCompare(String(b.papers[0].date)));
+}
 /* v169: is ghar ke bachon ke liye chalu notices (shift / class ke hisaab se), naye pehle */
 function noticesFor(d, kids, key) {
   const t0 = pktToday();
@@ -1103,7 +1125,7 @@ const server = http.createServer(async (req, res) => {
       if (p === "/parent/api/me" && req.method === "GET") {
         const replies = (who.db.parentMsgs || []).filter((m) => m.phone === who.key && m.reply).length;
         const ptm = ptmsFor(who.db, kids);
-        return sendJson(res, 200, { school: schoolName(who.db), children: kids.map(childView), menu: bot.MENU, replies, notices: noticesFor(who.db, kids, who.key),
+        return sendJson(res, 200, { school: schoolName(who.db), children: kids.map(childView), menu: bot.MENU, replies, notices: noticesFor(who.db, kids, who.key), exams: examsFor(who.db, kids),
           ptm: { count: ptm.length, next: ptm.filter((x) => x.date >= pktToday()).sort((a, b) => a.date.localeCompare(b.date))[0] || null } });
       }
       /* v92: PTM — Morning bachon ki class ki PTM; parent feedback likhe (PTM se 7 din baad tak) */
