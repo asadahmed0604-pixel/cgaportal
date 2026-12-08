@@ -1148,3 +1148,21 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
 - **New live-KPI row 🧑‍🏫 Class attendance marked** (Morning + Evening). It counts every timetabled class before today this month and checks whether the teacher marked class attendance for it.
   - Not counted: classes marked Not taken or Cancelled in Classes Taken, the teacher's own absent / leave shifts, and public holidays.
   - The note lists the classes not marked.
+
+## v181 — Mid-term exams: datesheet, syllabus, marks and year report
+- **Create Exam** has a new field: **📚 Teachers enter the syllabus by** (date).
+- Each exam row in Tests & Marks gets new buttons:
+  - **📚 Syllabus** — one box per paper. A teacher sees only their own papers: the teacher named on the paper, or, if no teacher is named, the teacher assigned that class + subject in Employees → Assign. The office sees and can edit all papers.
+  - **📅 Datesheet** — class-wise date, subject, marks and syllabus. Papers without a syllabus show in red. 🖨 Print gives one page per class. **📢 Publish to parents** puts it in the parents' app; **Hide from parents** takes it out.
+  - **📄 Report cards** — opens Bulk report cards for that exam's classes in **Academic year to date** mode.
+- The row also shows "📚 Syllabus x / n · by date" and "📢 Datesheet live".
+- **Teacher reminder.** The teacher's dashboard shows a yellow note, then a red one once the deadline passes, listing their papers with no syllabus. It has a **📚 Enter syllabus** button. The server lets a teacher change only the `syllabus` field of admin-made exam papers.
+- **Parents' app.**
+  - A **📅 Datesheet & syllabus** button for the child's class and subjects. It stays until 3 days after the last paper.
+  - A welcome-line mention when a datesheet is out.
+- **Marks.** Exam papers can only be marked from the paper's date. Before that, the marks window says when marks can be entered.
+- **Year report.** Bulk report cards has a **Period** choice: this month, or **Academic year to date**. The academic-year report has:
+  - Aug → chosen month: monthly tests, mid-term and later tests in "Year at a glance", with absent = 0;
+  - the year's class position;
+  - **skill development from the system with progress**: the latest rating, and ↑ / ↓ compared with the first rating of the period.
+  - It works for the single report card, print, ZIP and PDF. The PDF also gets a "Year at a glance" block.

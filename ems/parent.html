@@ -304,6 +304,7 @@ function drawQuick(){
   ME.menu.forEach(m=>{ const b = el("button", m.id === "receipt" ? "hl" : "", m.label); b.type = "button"; b.onclick = ()=>pick(m); box.appendChild(b); });
   if(ME.ptm && ME.ptm.count){ const b = el("button", "hl", "🤝 PTM"); b.type = "button"; b.onclick = openPtm; box.insertBefore(b, box.firstChild); }
   { const b = el("button", "", "🗓 Timetable"); b.type = "button"; b.onclick = showTimetable; box.insertBefore(b, box.firstChild); }
+  if((ME.exams||[]).some(x=>x.child === KID.id)){ const b = el("button", "hl", "📅 Datesheet & syllabus"); b.type = "button"; b.onclick = showDatesheet; box.insertBefore(b, box.firstChild); }
   if((ME.notices||[]).length){ const nw = ME.notices.filter(n=>!n.seen).length, b = el("button", "hl", `📢 Notices${nw ? ` (${nw} new)` : ""}`); b.type = "button"; b.onclick = ()=>showNotices(ME.notices); box.insertBefore(b, box.firstChild); }
 }
 function setMode(m){
@@ -493,6 +494,18 @@ async function showTimetable(){
   if(T.days[today] && T.days[today].length) bot([{t:"h", text:`🗓 Today (${DN[today]}) — ${KID.name}, ${T.course}`}, {t:"kv", rows:rows(today)}], "note");
   bot([{t:"h", text:`🗓 Weekly timetable — ${T.course} (${T.shift})`}, ...order.flatMap(d=>[{t:"p", text:`— ${DN[d]} —`}, {t:"kv", rows:rows(d)}])]);
 }
+/* v181: exam ki datesheet + har paper ka syllabus (office ne publish kiya ho) */
+function showDatesheet(){
+  setMode("chat");
+  const L = (ME.exams||[]).filter(x=>x.child === KID.id);
+  if(!L.length){ bot([{t:"p", text:`No exam datesheet for ${KID.name} right now.`}]); return; }
+  const day = d => new Date(d + "T12:00").toLocaleDateString("en-GB", {weekday:"short"});
+  L.forEach(x=>{
+    bot([{t:"h", text:`📅 ${x.exam} — ${x.name} (${x.course})`}, {t:"kv", rows:x.papers.map(p=>[`${day(p.date)} ${fmtD(p.date)}`, `${p.subject} · ${p.total} marks`])}], "note");
+    const S = x.papers.filter(p=>p.syllabus);
+    if(S.length) bot([{t:"h", text:`📚 Syllabus — ${x.exam}`}, ...S.flatMap(p=>[{t:"p", text:`— ${p.subject} (${fmtD(p.date)}) —`}, {t:"p", text:p.syllabus}])]);
+  });
+}
 /* v169: school ke notices — important wale app kholte hi upar */
 function showNotices(L){
   setMode("chat");
@@ -515,6 +528,7 @@ async function start(){
   bot([{t:"h", text:"Welcome! 👋"},
        {t:"p", text: ME.children.length > 1 ? `Your ${ME.children.length} children: ${ME.children.map(k=>k.name).join(", ")}. Choose a child above.` : `What would you like to see about ${KID.name} (${KID.course}, ${KID.shift})?`},
        ...(ME.replies ? [{t:"p", text:`The school has replied to ${ME.replies} of your message${ME.replies>1?"s":""} — tap "Teacher Remarks".`}] : []),
+       ...((ME.exams||[]).length ? [{t:"p", text:`📅 ${[...new Set(ME.exams.map(x=>x.exam))].join(", ")} — the datesheet and syllabus are out. Tap "📅 Datesheet & syllabus" below.`}] : []),
        ...(ME.ptm && ME.ptm.next ? [{t:"p", text:`🤝 Parent-Teacher Meeting on ${fmtD(ME.ptm.next.date)}${ME.ptm.next.from ? " at " + fmtT(ME.ptm.next.from) : ""} — tap "🤝 PTM" below for details and to send your feedback.`}] : [])], "", tiles());
   { const imp = (ME.notices||[]).filter(n=>n.important && !n.seen); if(imp.length) showNotices(imp); }
 }

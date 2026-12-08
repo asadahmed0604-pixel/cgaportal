@@ -1550,7 +1550,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v180 · 4 Dec 2026";
+const BUILD = "v181 · 8 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -3800,7 +3800,7 @@ async function reportCardPDF(d){
   doc.rect(x0, 94, W, 3, {fill:PC.teal});
   doc.rect(x0 + W - 134, 40, 120, 20, {fill:PC.teal});
   doc.text("REPORT CARD", x0 + W - 74, 54, {size:10.5, bold:true, color:"#FFFFFF", align:"center"});
-  doc.text(d.from && d.from === d.to ? fmtM(d.from) : "", x0 + W - 74, 76, {size:8, bold:true, color:PC.pale, align:"center"});
+  doc.text(d.from && d.from === d.to ? fmtM(d.from) : d.from && d.to ? `${fmtM(d.from)} - ${fmtM(d.to)}` : "", x0 + W - 74, 76, {size:8, bold:true, color:PC.pale, align:"center"});
   let y = 104, cw = W/3;
   doc.rect(x0, y, W, 56, {fill:PC.soft, alpha:.85}); doc.rect(x0, y, W, 56, {stroke:"#DCE6EA", lw:.6});
   [["STUDENT", s.name], ["REG NO", s.regNo || "-"], ["CLASS · SHIFT", `${classLabelOf(s)} · ${s.shift}`], ["FATHER NAME", s.fatherName || "-"], ["ATTENDANCE", `${d.att.pct}%  (P ${d.att.P} · A ${d.att.A} · L ${d.att.L})`], ["RESULT", d.pct !== null ? `${d.pct}% · ${gradeOf(d.pct)}${d.rank ? ` · Position ${d.rank}/${d.rankOf}` : ""}` : d.ex.length ? "Absent" : "-"]]
@@ -3841,6 +3841,15 @@ async function reportCardPDF(d){
   more(38);
   if(rows.length){ doc.rect(x0, y, W, 20, {fill:PC.head, alpha:.9}); doc.line(x0, y, x0 + W, y, {color:PC.teal, lw:1.4}); doc.text(d.pct === null ? `Overall: absent in all ${d.ex.length} tests` : `Overall (${d.sat} tests${absTxt(d)}): ${d.obt} / ${d.tot} = ${d.pct}%  ·  Grade ${gradeOf(d.pct)}${d.classAvg ? `  ·  Class avg ${d.classAvg}%` : ""}`, x0 + 10, y + 13.5, {size:9, bold:true, color:PC.ink, maxW:W - 20}); y += 30; }
   doc.text(GRADE_KEY.replace(/–/g, "-"), x0, y - 4, {size:7, color:PC.muted, maxW:W});
+  /* v181: saal / term ka report — stage aur subject wise khulasa (mid-term samait) */
+  if(d.year){
+    const Y = d.year, ln = r => `${r.k}: ${r.pct === null ? "absent" : `${r.obt}/${r.tot} = ${r.pct}% (${gradeOf(r.pct)})`}${r.abs ? ` · ${r.abs} absent${r.zero ? " = 0" : ""}` : ""}`;
+    const L = [[`YEAR AT A GLANCE${Y.rank ? `  ·  class position ${Y.rank} / ${Y.of}${Y.classAvg !== null ? `  ·  class average ${Y.classAvg}%` : ""}` : ""}`, 8, true, PC.navy],
+      ...Y.stages.map(r=>[ln(r), 8, /mid|final/i.test(r.k), PC.ink]), ["Subjects: " + Y.subjects.map(r=>`${r.k} ${r.pct === null ? "-" : r.pct + "%"}`).join("  ·  "), 7.5, false, PC.muted]];
+    more(L.length * 12 + 14); y += 6;
+    L.forEach(([t, sz, b, c])=>{ pdfWrap(t, sz, W).forEach(l=>{ doc.text(l, x0, y, {size:sz, bold:b, color:c}); y += sz + 4; }); });
+    y += 6;
+  }
   const foot = (left, right)=>{ doc.rect(x0, PDF_H - 34, W, 1.6, {fill:PC.teal});
     doc.text(left, x0, PDF_H - 22, {size:7, color:PC.muted}); doc.text(right, x0 + W, PDF_H - 22, {size:7, color:PC.muted, align:"right"}); };
   /* v177: mahana report card — sirf aik page (coordinator remarks / skill development wala doosra page nahi) */
@@ -3854,7 +3863,7 @@ async function reportCardPDF(d){
   page(); y = 28;
   if(logo){ const ih = 30, iw = Math.min(90, ih*lj.w/lj.h); doc.image(logo.name, x0, y, iw, ih); }
   doc.text(DB.settings.name || "Cambridge Grads Academy", x0 + (logo ? Math.min(90, 30*lj.w/lj.h) + 10 : 0), y + 20, {size:13, bold:true, color:PC.navy});
-  doc.text(`REPORT CARD - ${d.from && d.from === d.to ? fmtM(d.from) : "All exams"}`, x0 + W, y + 12, {size:8, bold:true, color:PC.navy, align:"right"});
+  doc.text(`REPORT CARD - ${d.from && d.from === d.to ? fmtM(d.from) : d.from && d.to ? `${fmtM(d.from)} - ${fmtM(d.to)}` : "All exams"}`, x0 + W, y + 12, {size:8, bold:true, color:PC.navy, align:"right"});
   doc.text(`${s.name} · ${s.regNo || ""} · ${classLabelOf(s)} · ${s.shift}`, x0 + W, y + 24, {size:8, color:PC.ink, align:"right", maxW:W/2});
   y += 38; doc.rect(x0, y, W, 2.5, {fill:PC.teal}); y += 16;
   const sec = t=>{ doc.text(t.toUpperCase(), x0, y, {size:7.5, bold:true, color:PC.navy}); doc.line(x0 + pdfWidth(t.toUpperCase(), 7.5, true) + 8, y - 2.5, x0 + W, y - 2.5, {color:"#DCE6EA", lw:.6}); y += 8; };
@@ -3870,7 +3879,7 @@ async function reportCardPDF(d){
   pl.push([`Attendance: ${d.att.pct}%  (Present ${d.att.P} · Absent ${d.att.A} · Late ${d.att.L})`, 9, true, PC.ink]);
   box(pl.length*12 + 12); pl.forEach(([t, sz, b, c], k)=>doc.text(t, x0 + 12, y + 16 + k*12, {size:sz, bold:b, color:c})); y += pl.length*12 + 26;
   /* v117: abhi khaali box (hath se) — Skill Development page se "From the system" karein to neeche wala grid */
-  if(d.skills && skillMode() === "blank"){
+  if(d.skills && skillMode() === "blank" && !d.skillSys){
     sec("Skill development progress");
     const gl = d.skills.map(({g})=>`Group ${g.code || ""}: ${g.name || ""}${skTeacher(g) ? " - led by " + skTeacher(g) : ""}`).join("   ·   ");
     const bh = 5*20 + 30 + (gl ? 12 : 0);
@@ -3884,7 +3893,7 @@ async function reportCardPDF(d){
     y += bh + 20;
   }
   else if(d.skills && !d.skills.length){ sec("Skill development progress"); box(22); doc.text("Not enrolled in a skill development group this term.", x0 + 12, y + 14, {size:8.5, color:PC.muted}); y += 36; }
-  (skillMode() === "system" ? d.skills || [] : []).forEach(({g, e})=>{
+  (skillMode() === "system" || d.skillSys ? d.skills || [] : []).forEach(({g, e, e0})=>{
     const rt = (e && e.ratings) || {}, L = [...new Set([...skSkills(g), ...Object.keys(rt)])], who = (e && e.by) || skTeacher(g);
     sec(`Skill development - Group ${g.code || ""}: ${g.name || ""}`);
     const c0 = 190, cw2 = (W - c0)/SK_LEVELS.length, rh = 15;
@@ -3893,7 +3902,8 @@ async function reportCardPDF(d){
     SK_LEVELS.forEach((l, i)=>doc.text(l.toUpperCase(), x0 + c0 + i*cw2 + cw2/2, y + 11, {size:6.5, bold:true, color:"#FFFFFF", align:"center"}));
     y += 16;
     L.forEach((k, r)=>{ if(r % 2) doc.rect(x0, y, W, rh, {fill:PC.soft, alpha:.7});
-      doc.text(k, x0 + 10, y + 10.5, {size:8, bold:true, color:PC.ink, maxW:c0 - 16});
+      { const was = e0 && (e0.ratings||{})[k], now = rt[k], up = was && now && SK_LEVELS.indexOf(now) < SK_LEVELS.indexOf(was);   // v181: progress
+        doc.text(k + (was && now && was !== now ? `  ${up ? "+" : "-"} from ${was}` : ""), x0 + 10, y + 10.5, {size:8, bold:true, color: was && now && was !== now ? (up ? PC.green : PC.red) : PC.ink, maxW:c0 - 16}); }
       SK_LEVELS.forEach((l, i)=>{ const bx = x0 + c0 + i*cw2 + cw2/2 - 5;
         if(rt[k] === l){ doc.rect(bx, y + 2.5, 10, 10, {fill:PC.teal}); doc.text("X", bx + 5, y + 10.5, {size:7.5, bold:true, color:"#FFFFFF", align:"center"}); }
         else doc.rect(bx, y + 2.5, 10, 10, {stroke:"#9FB4BD", lw:.8}); });
@@ -7974,10 +7984,11 @@ function drawExamGroups(list){
       g.tests.forEach(t=>{ const a = testStudents(t).length, b = testMarks(t).length; n += a; d += b; if(a && b >= a) done++; });
       const cls = [...new Set(g.tests.map(t=>t.course))];
       return `<tr><td><b>${esc(g.name)}</b></td><td>${esc(g.shift)}</td><td>${fmtD(g.from)}${g.to!==g.from ? " – "+fmtD(g.to) : ""}</td>
-        <td class="sub">${cls.map(esc).join(", ")}${(()=>{ const due = g.tests.map(t=>t.marksDue).find(Boolean); return due ? `<br><b style="${dueEnd(due) < Date.now() ? "color:var(--danger)" : ""}">⏰ Marks by ${fmtD(due)} 11:59 PM</b>` : ""; })()}</td><td>${done} / ${g.tests.length} complete</td>
+        <td class="sub">${cls.map(esc).join(", ")}${(()=>{ const due = g.tests.map(t=>t.marksDue).find(Boolean); return due ? `<br><b style="${dueEnd(due) < Date.now() ? "color:var(--danger)" : ""}">⏰ Marks by ${fmtD(due)} 11:59 PM</b>` : ""; })()}${exSylBadge(g)}${g.tests.some(t=>t.pub) ? `<br><span class="badge b-paid">📢 Datesheet live in parents' app</span>` : ""}</td><td>${done} / ${g.tests.length} complete</td>
         <td><span class="badge ${n && d>=n ? "b-paid" : d ? "b-freeze" : "b-unpaid"}">${d} / ${n}</span></td>
         <td style="white-space:nowrap"><button class="btn-black btn-sm" onclick="$('testFExam').value='${g.id}';renderTests()">Papers</button>
-          ${IS_TEACHER ? "" : `<button class="btn-line btn-sm" onclick="setExamDeadline('${g.id}')">⏰ Deadline</button><button class="btn-line btn-sm" onclick="openExamForm('${g.id}')">+ Classes / papers</button>
+          <button class="btn-line btn-sm" onclick="openExamSyllabus('${g.id}')">📚 Syllabus</button>
+          ${IS_TEACHER ? "" : `<button class="btn-line btn-sm" onclick="openDatesheet('${g.id}')">📅 Datesheet</button><button class="btn-line btn-sm" onclick="examReportCards('${g.id}')">📄 Report cards</button><br><button class="btn-line btn-sm" onclick="setExamDeadline('${g.id}')">⏰ Deadline</button><button class="btn-line btn-sm" onclick="openExamForm('${g.id}')">+ Classes / papers</button>
           <button class="btn-line btn-sm" onclick="examMarksCSV('${g.id}')">⬇ Result CSV</button>
           <button class="btn-danger btn-sm" onclick="delExamGroup('${g.id}')">Delete</button>`}</td></tr>`; }).join("")}
     </tbody></table></div></div>`;
@@ -7999,6 +8010,7 @@ function openExamForm(examId){
       <div class="field"><label>First paper date</label><input type="date" id="ex_date" value="${o.date || wmDate()}" onchange="exGrid(true)"></div>
       <div class="field"><label>Total marks (per paper — can change later)</label><input type="number" id="ex_total" value="${o.total || 50}" min="1" onchange="exGrid(true)"></div>
       <div class="field"><label>Marks entry deadline (11:59 PM)</label><input type="date" id="ex_due" value="${esc(o.marksDue || "")}"></div>
+      <div class="field"><label>📚 Teachers enter the syllabus by</label><input type="date" id="ex_syl" value="${esc(o.sylDue || "")}"></div>
     </div>
     <div class="field"><label>Classes</label><div id="ex_cls" class="chips"></div></div>
     <div id="ex_grid"></div>
@@ -8054,9 +8066,11 @@ function saveExamGroup(){
   if(bad.length){ $("ex_msg").innerHTML = `<div class="note">${bad.length} papers have no date or total marks — fill them in.</div>`; return; }
   const examId = EXF.examId || uid(), mem = DB.settings.subjTeacher = DB.settings.subjTeacher || {};
   if(EXF.examId && $("ex_due")){ const d = $("ex_due").value; DB.tests.filter(t=>t.examId===examId).forEach(t=>{ if(d) t.marksDue = d; else delete t.marksDue; }); }
+  const sylDue = $("ex_syl") ? $("ex_syl").value : "", pub = DB.tests.some(t=>t.examId===examId && t.pub);
+  if(EXF.examId) DB.tests.filter(t=>t.examId===examId).forEach(t=>{ if(sylDue) t.sylDue = sylDue; else delete t.sylDue; });
   papers.forEach(x=>{
     DB.tests.push({id:uid(), examId, examName:name, name, date:x.date, shift:sh, course:x.c, subject:x.subj, teacherId:x.tid, total:x.total,
-      by:"admin", createdOn:todayStr(), createdBy:ROLE_LABEL, ...($("ex_due") && $("ex_due").value ? {marksDue:$("ex_due").value} : {})});
+      by:"admin", createdOn:todayStr(), createdBy:ROLE_LABEL, ...($("ex_due") && $("ex_due").value ? {marksDue:$("ex_due").value} : {}), ...(sylDue ? {sylDue} : {}), ...(pub ? {pub:true} : {})});
     if(x.tid) mem[subjTeacherKey(sh, x.c, x.subj)] = x.tid;
   });
   const noT = papers.filter(x=>!x.tid).length;
@@ -8064,6 +8078,76 @@ function saveExamGroup(){
   $("testFMonth").value = String(papers[0].date).slice(0,7); $("testFExam").value = "";
   renderTests(); $("testFExam").value = examId; renderTests();
   toast(`✓ "${name}" — ${papers.length} papers, ${new Set(papers.map(x=>x.c)).size} classes${noT ? ` · ${noT} papers without a teacher (any class teacher can enter marks)` : ""}`);
+}
+/* ================= v181: EXAM SYLLABUS + DATESHEET (parents' app) =================
+   Har paper (test with examId) par t.syllabus — paper ka teacher apne login se likhta hai (server sirf yehi field leta hai),
+   admin bhi likh sakta hai. t.sylDue = syllabus ki deadline (teacher ke dashboard par yaad-dihani). t.pub = datesheet + syllabus parents app mein. */
+/* syllabus ki zimmedari: paper par jis teacher ka naam hai, ya (naam na ho to) jis ko Employees → Assign mein ye class + subject diya hai */
+const exPaperMine = t => !IS_TEACHER || ([...myClassKeys()].includes(t.shift+"|"+t.course) && (t.teacherId === MY_TID || (!t.teacherId && asgMine(t.shift, t.course, t.subject))));
+function exSylBadge(g){
+  const L = g.tests.filter(exPaperMine); if(!L.length) return "";
+  const n = L.filter(t=>String(t.syllabus||"").trim()).length, due = g.tests.map(t=>t.sylDue).find(Boolean);
+  const late = due && n < L.length && due < todayStr();
+  return `<br><span style="${late ? "color:var(--danger);font-weight:700" : ""}">📚 Syllabus ${n} / ${L.length}${due ? ` · by ${fmtD(due)}` : ""}</span>`;
+}
+function openExamSyllabus(examId){
+  const ts = DB.tests.filter(t=>t.examId===examId).filter(exPaperMine).sort((a,b)=>classSort(a.course, b.course) || String(a.date).localeCompare(String(b.date)) || a.subject.localeCompare(b.subject));
+  if(!ts.length){ toast("No papers of yours in this exam"); return; }
+  const g = ts[0], due = ts.map(t=>t.sylDue).find(Boolean);
+  openModal(`<h3>📚 Syllabus — ${esc(g.examName || g.name)}</h3>
+    <p class="sub" style="margin-bottom:10px">Write the syllabus (chapters / topics) for each paper${due ? ` by <b>${fmtD(due)}</b>` : ""}. ${IS_TEACHER ? "You see only your own papers." : "Teachers fill this in from their login; you can also write or correct it here."} Parents see it with the datesheet once the office publishes it.</p>
+    <div style="max-height:60vh;overflow:auto">${ts.map(t=>`<div class="field"><label><b>${esc(t.course)} · ${esc(t.subject||t.name)}</b> <span class="sub">— ${fmtD(t.date)} · ${t.total} marks${IS_TEACHER ? "" : " · " + esc(teacherName(t.teacherId) || "any teacher")}</span></label>
+      <textarea data-t="${t.id}" class="sy-in" rows="3" placeholder="e.g. Ch 1–5: Number, Algebra, Ratio; Ch 7 Geometry (angles only)">${esc(t.syllabus||"")}</textarea></div>`).join("")}</div>
+    <div class="modal-foot"><button class="btn-line" onclick="closeModal()">Cancel</button><button class="btn-red" onclick="saveExamSyllabus()">Save syllabus</button></div>`, true);
+}
+function saveExamSyllabus(){
+  let n = 0;
+  document.querySelectorAll("#modalBox .sy-in").forEach(x=>{ const t = DB.tests.find(y=>y.id===x.dataset.t); if(!t) return; const v = x.value.trim().slice(0, 4000);
+    if(v !== String(t.syllabus||"")){ if(v) t.syllabus = v; else delete t.syllabus; t.sylAt = new Date().toISOString(); n++; } });
+  save(); closeModal(); renderTests(); if(IS_TEACHER) try{ renderMyDash(); }catch(e){}
+  toast(n ? `✓ Syllabus saved for ${n} paper${n>1?"s":""}` : "No change");
+}
+function openDatesheet(examId){
+  const ts = DB.tests.filter(t=>t.examId===examId).sort((a,b)=>String(a.date).localeCompare(String(b.date)) || classSort(a.course, b.course)); if(!ts.length) return;
+  const pub = ts.some(t=>t.pub), cls = [...new Set(ts.map(t=>t.course))].sort(classSort), miss = ts.filter(t=>!String(t.syllabus||"").trim());
+  openModal(`<h3>📅 Datesheet — ${esc(ts[0].examName || ts[0].name)}</h3>
+    <p class="sub" style="margin-bottom:8px">${pub ? `<span class="badge b-paid">📢 Live in the parents' app</span> Parents of each class see their child's papers (date, subject, marks) and the syllabus.` : `Not shown to parents yet — press <b>📢 Publish to parents</b> when the datesheet is final.`}${miss.length ? ` <b style="color:var(--danger)">${miss.length} paper${miss.length>1?"s":""} still without a syllabus.</b>` : ""}</p>
+    <div style="max-height:58vh;overflow:auto">${cls.map(c=>`<h4 style="margin:10px 0 4px">${esc(c)}</h4><div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Subject</th><th style="text-align:right">Marks</th><th>Syllabus</th></tr></thead><tbody>
+      ${ts.filter(t=>t.course===c).map(t=>`<tr><td style="white-space:nowrap">${new Date(t.date+"T00:00").toLocaleDateString("en-GB",{weekday:"short"})} ${fmtD(t.date)}</td><td><b>${esc(t.subject||t.name)}</b></td><td style="text-align:right">${t.total}</td>
+        <td class="sub" style="white-space:pre-wrap;max-width:360px">${t.syllabus ? esc(t.syllabus) : `<span style="color:var(--danger)">not entered — ${t.teacherId ? esc(teacherName(t.teacherId)) : "no teacher on this paper"}</span>`}</td></tr>`).join("")}</tbody></table></div>`).join("")}</div>
+    <div class="modal-foot"><button class="btn-line" onclick="closeModal()">Close</button><button class="btn-line" onclick="printDatesheet('${examId}')">🖨 Print</button>
+      <button class="${pub ? "btn-line" : "btn-red"}" onclick="pubDatesheet('${examId}', ${pub ? "false" : "true"})">${pub ? "Hide from parents" : "📢 Publish to parents"}</button></div>`, true);
+}
+function pubDatesheet(examId, on){
+  DB.tests.filter(t=>t.examId===examId).forEach(t=>{ if(on) t.pub = true; else delete t.pub; });
+  save(); renderTests(); openDatesheet(examId); toast(on ? "📢 Datesheet and syllabus are now in the parents' app" : "Hidden from parents");
+}
+function printDatesheet(examId){
+  const ts = DB.tests.filter(t=>t.examId===examId).sort((a,b)=>String(a.date).localeCompare(String(b.date))), A = DB.settings, cls = [...new Set(ts.map(t=>t.course))].sort(classSort);
+  $("challanPrint").innerHTML = cls.map((c,i)=>`<div style="${i < cls.length-1 ? "page-break-after:always;" : ""}font-size:.85rem;padding:6px">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #174B60;padding-bottom:8px;margin-bottom:12px">
+      <div style="display:flex;gap:10px;align-items:center"><img src="${logoSrc()}" style="height:44px"><div><div style="font-size:1.2rem;font-weight:900">${esc(A.name||"Cambridge Grads Academy")}</div><div style="font-size:.72rem;color:#555">${esc(A.addr||"")}</div></div></div>
+      <div style="text-align:right"><b>DATESHEET & SYLLABUS</b><br>${esc(ts[0].examName||ts[0].name)}<br>Class ${esc(c)}</div></div>
+    <table style="width:100%;border-collapse:collapse"><thead><tr>${["Day / Date","Subject","Marks","Syllabus"].map(h=>`<th style="border:1px solid #999;padding:6px;background:#f0f0f0;text-align:left">${h}</th>`).join("")}</tr></thead>
+    <tbody>${ts.filter(t=>t.course===c).map(t=>`<tr><td style="border:1px solid #999;padding:6px;white-space:nowrap">${new Date(t.date+"T00:00").toLocaleDateString("en-GB",{weekday:"long"})}<br>${fmtD(t.date)}</td><td style="border:1px solid #999;padding:6px"><b>${esc(t.subject||t.name)}</b></td><td style="border:1px solid #999;padding:6px;text-align:center">${t.total}</td><td style="border:1px solid #999;padding:6px;white-space:pre-wrap">${esc(t.syllabus||"")}</td></tr>`).join("")}</tbody></table></div>`).join("");
+  printWhenReady();
+}
+/* teacher dashboard: jin papers ka syllabus abhi nahi likha (deadline ho to) */
+function sylDueAlert(){
+  const keys = [...myClassKeys()], t0 = todayStr();
+  const L = DB.tests.filter(t=>t.examId && t.sylDue && !String(t.syllabus||"").trim() && exPaperMine(t) && String(t.date) >= t0);
+  if(!L.length) return "";
+  const due = L.map(t=>t.sylDue).sort()[0], late = due < t0, ex = [...new Set(L.map(t=>t.examId))];
+  return `<div class="note" style="margin-bottom:12px;${late ? "border-left-color:var(--danger);background:#FDECEA" : "border-left-color:#d9a400;background:#FFF6E0"}">📚 <b>${late ? "Exam syllabus overdue" : "Enter your exam syllabus"}</b> — ${L.length} paper${L.length>1?"s":""} (${L.slice(0,5).map(t=>`${esc(t.course)} ${esc(t.subject||"")}`).join(", ")}${L.length > 5 ? "…" : ""}) need the syllabus by <b>${fmtD(due)}</b>${late ? " — the deadline has passed" : ""}. Parents see it with the datesheet.
+    ${ex.map(id=>`<button class="btn-red btn-sm" style="margin-left:6px" onclick="openExamSyllabus('${id}')">📚 Enter syllabus${ex.length > 1 ? " — " + esc((DB.tests.find(t=>t.examId===id)||{}).examName || "") : ""}</button>`).join("")}</div>`;
+}
+/* exam ke baad: is exam ki classes ke report cards — saal shuru se exam ke mahine tak (mid-term + saal + skill development) */
+function examReportCards(examId){
+  const ts = DB.tests.filter(t=>t.examId===examId); if(!ts.length) return;
+  const m = testRcMonth(ts[0]), yr = syMonths(syYearNow()).includes(m) ? syYearNow() : acadYears().find(y=>syMonths(y).includes(m)) || syYearNow();
+  window._brcState = {m, sh:ts[0].shift, onlyEx:true, period:"year", from:syMonths(yr)[0]};
+  const cls = [...new Set(ts.map(t=>t.course))]; window._brcClass = cls.length === 1 ? cls[0] : "";
+  openBulkReportCards(true);
 }
 function delExamGroup(id){
   const ts = DB.tests.filter(t=>t.examId===id); if(!ts.length) return;
@@ -8150,6 +8234,7 @@ function makeupAlert(keys){
 }
 function openMarks(id){
   const t = DB.tests.find(x=>x.id===id); if(!t) return;
+  if(t.examId && String(t.date) > todayStr()){ toast(`Marks for this paper can be entered after the exam — ${fmtD(t.date)}`); return; }   // v181
   const stus = testStudents(t), ex = new Map(testMarks(t).map(e=>[e.studentId, e]));
   MK = {id, total:+t.total};
   openModal(`
@@ -8925,7 +9010,7 @@ function myLiveKpi(m){
 function renderMyDash(){
   { const m0 = wm(), K = myLiveKpi(m0), ev = eveTestStatus(m0).filter(x=>x.need);
     $("mdKpiM").textContent = fmtM(m0);
-    $("mdRemind").innerHTML = holidayNote() + marksDueAlert() + makeupAlert([...myClassKeys()]) + (ev.length ? `<div class="note" style="margin-bottom:14px;border-left-color:var(--accent-dark,#d9a400);background:#FFF6E0">⏰ <b>Reminder:</b> in the Evening each class needs at least <b>${EVE_TEST_TARGET} tests</b> per month — ${ev.map(x=>`<b>${esc(x.c)}</b>: ${x.n}/${EVE_TEST_TARGET} (${x.need} more)`).join(" · ")}
+    $("mdRemind").innerHTML = holidayNote() + sylDueAlert() + marksDueAlert() + makeupAlert([...myClassKeys()]) + (ev.length ? `<div class="note" style="margin-bottom:14px;border-left-color:var(--accent-dark,#d9a400);background:#FFF6E0">⏰ <b>Reminder:</b> in the Evening each class needs at least <b>${EVE_TEST_TARGET} tests</b> per month — ${ev.map(x=>`<b>${esc(x.c)}</b>: ${x.n}/${EVE_TEST_TARGET} (${x.need} more)`).join(" · ")}
       <button class="btn-red btn-sm" style="margin-left:8px" onclick="document.querySelector('#nav button[data-page=tests]').click();setTimeout(()=>openTestForm(),50)">+ Create test</button></div>` : "");
     $("mdKpi").innerHTML = `<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:10px">
         <div style="font-size:2.2rem;font-weight:900;${scoreColor(K.live)}">${K.live === null ? "—" : K.live + "%"}</div>
@@ -9837,7 +9922,7 @@ function reportCardData(){
   const remarks = (s.remarks||[]).filter(r=>r.parentVisible!==false && (!from || String(r.d).slice(0,7) >= from) && (!to || String(r.d).slice(0,7) <= to));
   const year = rcYear(s, ex, from, to);
   return {s, ex, obt:x.obt, tot:x.tot, pct:x.pct, sat:x.sat, abs:x.abs, zero:x.zero, att, from, to, remarks, coord: coordRemark(s, from, to), skills: skillBlocks(s, from, to), year,
-    ...(year && year.rank ? {rank:year.rank, rankOf:year.of, classAvg:year.classAvg} : {})};
+    ...(year && year.rank ? {rank:year.rank, rankOf:year.of, classAvg:year.classAvg} : {}), skillSys: !!year};   // v181: saal / term — skill development system se (progress ke saath)
 }
 /* ================= v143: SYLLABUS TRACKER =================
    DB.syllabus = [{id, tid, tname, shift, course, subject, year, planFiles:[], targets:{"YYYY-MM":{text, files}}, topics:[{id, t, m, s:"done"|"part"|"not"|"", d, c}]}]
@@ -10047,7 +10132,13 @@ function skPending(g){ const t0 = todayStr(), now = new Date().toTimeString().sl
 function skillBlocks(s, from, to){
   if(!s || s.shift !== "Morning") return null;
   const m = from && from === to ? from : "";
-  return skGroups().filter(g=>(g.studentIds||[]).includes(s.id)).map(g=>({g, e: m ? (DB.skillDev||[]).find(x=>x.id===s.id+"|"+m+"|"+g.id) || null : null}));
+  /* v181: term / saal — period ki aakhri rating, aur pehli rating se progress (↑ / ↓) */
+  const inR = x => { const mm = String(x.id).split("|")[1] || ""; return (!from || mm >= from) && (!to || mm <= to); };
+  return skGroups().filter(g=>(g.studentIds||[]).includes(s.id)).map(g=>{
+    if(m) return {g, e:(DB.skillDev||[]).find(x=>x.id===s.id+"|"+m+"|"+g.id) || null};
+    const L = (DB.skillDev||[]).filter(x=>String(x.id).startsWith(s.id+"|") && String(x.id).endsWith("|"+g.id) && inR(x)).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+    return {g, e:L[L.length-1] || null, e0:L.length > 1 ? L[0] : null};
+  });
 }
 function renderSkillDev(){
   if(!DB.skillDev) DB.skillDev = [];
@@ -10327,14 +10418,16 @@ function setSkillMode(v){ DB.settings.skillOnCard = v === "system" ? "system" : 
 function rcSkillHTML(d){
   const B = d.skills; if(!B) return "";
   const lines = n => Array.from({length:n}, ()=>`<div class="rc-line"></div>`).join("");
-  if(skillMode() === "blank") return `<div class="rc-sec">🌱 Skill development progress</div>
+  if(skillMode() === "blank" && !d.skillSys) return `<div class="rc-sec">🌱 Skill development progress</div>
     <div class="rc-box coord">${B.length ? `<div style="font-size:.72rem;color:#3b5560">${B.map(({g})=>`Group ${esc(g.code||"")}: ${esc(g.name||"")}${skTeacher(g) ? " · led by " + esc(skTeacher(g)) : ""}`).join(" &nbsp;·&nbsp; ")}</div>` : ""}${lines(5)}
       <div class="rc-by"><span>Teacher: ______________________</span><span>Signature: ______________________</span><span>Date: ______________</span></div></div>`;
   if(!B.length) return `<div class="rc-sec">🌱 Skill development progress</div><div class="rc-box"><span style="color:#6B7C85">Not enrolled in a skill development group this term.</span></div>`;
-  return B.map(({g, e})=>{ const rt = (e && e.ratings) || {}, L = [...new Set([...skSkills(g), ...Object.keys(rt)])], who = (e && e.by) || skTeacher(g);
+  const prog = (e0, k, now) => { const was = e0 && (e0.ratings||{})[k]; if(!was || !now || was === now) return "";
+    const up = SK_LEVELS.indexOf(now) < SK_LEVELS.indexOf(was); return ` <span style="font-size:.66rem;font-weight:700;color:${up ? "#0F7B3D" : "#C0392B"}">${up ? "↑" : "↓"} from ${esc(was)}</span>`; };
+  return B.map(({g, e, e0})=>{ const rt = (e && e.ratings) || {}, L = [...new Set([...skSkills(g), ...Object.keys(rt)])], who = (e && e.by) || skTeacher(g);
     return `<div class="rc-sec">🌱 Skill development · Group ${esc(g.code||"")}: ${esc(g.name||"")}</div>
     <div class="rc-box" style="padding:0;overflow:hidden"><table class="rc-sk"><thead><tr><th>Skill</th>${SK_LEVELS.map(l=>`<th>${l}</th>`).join("")}</tr></thead><tbody>
-      ${L.map(k=>`<tr><td>${esc(k)}</td>${SK_LEVELS.map(l=>`<td><span class="tick${rt[k]===l?" on":""}">${rt[k]===l?"✓":""}</span></td>`).join("")}</tr>`).join("")}</tbody></table>
+      ${L.map(k=>`<tr><td>${esc(k)}${prog(e0, k, rt[k])}</td>${SK_LEVELS.map(l=>`<td><span class="tick${rt[k]===l?" on":""}">${rt[k]===l?"✓":""}</span></td>`).join("")}</tr>`).join("")}</tbody></table>
       <div style="padding:8px 12px"><b style="font-size:.72rem">Teacher's comment:</b> ${e && e.note ? `<span style="white-space:pre-wrap">${esc(e.note)}</span>` : lines(B.length > 1 ? 1 : 2)}
       <div class="rc-by"><span>Led by: <b>${who ? esc(who) : "______________________"}</b></span><span>Signature: ______________________</span></div></div></div>`; }).join("");
 }
@@ -10428,9 +10521,9 @@ function reportCardFor(sid, from, to){
   const s = stuAt(stuById(sid), monthEnd(to));                 // v124: us mahine ki class
   const ex = DB.exams.filter(e=>{ if(e.studentId!==sid || !examShown(e)) return false; const m = rcMonthOf(e);
     return !(from && m < from) && !(to && m > to); }).sort((a,b)=>a.date.localeCompare(b.date));
-  const x = exSum(ex);
+  const x = exSum(ex), year = rcYear(s, ex, from, to);
   const remarks = (s.remarks||[]).filter(r=>r.parentVisible!==false && (!from || String(r.d).slice(0,7) >= from) && (!to || String(r.d).slice(0,7) <= to));
-  return {s, ex, obt:x.obt, tot:x.tot, pct:x.pct, sat:x.sat, abs:x.abs, zero:x.zero, att: attInRange(sid, from, to), from, to, remarks, coord: coordRemark(s, from, to), skills: skillBlocks(s, from, to)};
+  return {s, ex, year, obt:x.obt, tot:x.tot, pct:x.pct, sat:x.sat, abs:x.abs, zero:x.zero, att: attInRange(sid, from, to), from, to, remarks, coord: coordRemark(s, from, to), skills: skillBlocks(s, from, to)};
 }
 /* v100: class position — 4 cheezon ka score (student-report.js ka posParts bilkul yehi): marks 60 · homework waqt par 15
    · behaviour & discipline 10 · attendance & punctuality 15. Jo na ho us ka weight baqi mein bant jata hai. */
@@ -10456,11 +10549,23 @@ function posParts(st, m, marks){
   return {...parts, score: Math.round(sum/w*10)/10};
 }
 const posText = x => x ? `marks ${x.marks}%${x.hw !== null ? ` · homework ${x.hw}%` : ""} · behaviour ${x.beh}${x.att !== null ? ` · attendance ${x.att}%` : ""} → score ${x.score}` : "";
+function brcFrom(){
+  const m = $("brc_month").value;
+  if(!$("brc_period") || $("brc_period").value !== "year") return m;
+  const st = window._brcState, yr = acadYears().find(y=>syMonths(y).includes(m)) || syYearNow();
+  return syMonths(yr)[0];
+}
 function bulkRcList(){
   const m = $("brc_month").value, sh = $("brc_shift").value, cl = window._brcClass || "", onlyEx = $("brc_onlyex").checked;
   const RM = rosterMonths();
   const stus = DB.students.map(st=>stuAt(st, monthEnd(m))).filter(st=>st.status!=="Left" && inMonth(st, m, RM) && (!sh || st.shift===sh) && (!cl || inClass(st, cl)));
-  const cards = stus.map(st=>reportCardFor(st.id, m, m)).filter(d=>!onlyEx || d.ex.length);
+  /* v181: academic year to date — saal ke pehle mahine se chune hue mahine tak (tests + mid-term), position saal ke marks par, skill development system se */
+  const from = brcFrom();
+  const cards = stus.map(st=>reportCardFor(st.id, from, m)).filter(d=>!onlyEx || d.ex.length);
+  if(from !== m){
+    cards.forEach(d=>{ d.skillSys = true; if(d.year && d.year.rank){ d.rank = d.year.rank; d.rankOf = d.year.of; d.classAvg = d.year.classAvg; } });
+    return cards.sort((a,b)=>(a.s.shift+a.s.course).localeCompare(b.s.shift+b.s.course) || (a.rank||999)-(b.rank||999) || a.s.name.localeCompare(b.s.name));
+  }
   /* position aur average — class + shift ke andar, sirf jin ke tests hain */
   const groups = {};
   cards.forEach(d=>{ d.pos = posParts(d.s, m, d.pct); if(d.pos) (groups[d.s.shift+"|"+d.s.course] = groups[d.s.shift+"|"+d.s.course] || []).push(d); });
@@ -10492,6 +10597,7 @@ function openBulkReportCards(keep){
     <p class="sub" style="margin-bottom:8px">Two pages per student — print <b>front / back</b> (double-sided): page 1 has that month's tests and grades, page 2 has class position, attendance, teacher remarks, parent comments and, at the end, the <b>Coordinator's remarks</b>. Choose <b>"Save as PDF"</b> in the print window to get one PDF.</p>
     <div class="toolbar">
       <div class="field"><label>Month</label><input type="month" id="brc_month" value="${wm()}" onchange="bulkRcPreview()"></div>
+      <div class="field"><label>Period</label><select id="brc_period" onchange="bulkRcPreview()"><option value="month">This month only</option><option value="year">Academic year to date — tests + mid-term + skill development</option></select></div>
       <div class="field"><label>Shift</label><select id="brc_shift" onchange="bulkRcPreview()"><option value="">Dono</option><option>Morning</option><option>Evening</option></select></div>
       <div class="field" id="brc_classWrap"></div>
       ${rcHandPick()}
@@ -10507,7 +10613,7 @@ function openBulkReportCards(keep){
       <button class="btn-black" id="brc_zip" onclick="bulkRcZip()" title="A separate PDF for each student (file name = student name), all in one ZIP folder">🗜 ZIP (PDF per student)</button>
       <button class="btn-red" id="brc_print" onclick="bulkRcPrint()">🖨 Print / PDF</button>
     </div>`, true);
-  if(st){ $("brc_month").value = st.m; $("brc_shift").value = st.sh; $("brc_onlyex").checked = st.onlyEx; }
+  if(st){ $("brc_month").value = st.m; $("brc_shift").value = st.sh; $("brc_onlyex").checked = st.onlyEx; if(st.period) $("brc_period").value = st.period; }
   else if(MY_SCOPE) $("brc_shift").value = MY_SCOPE;
   bulkRcPreview();
 }
@@ -10515,7 +10621,7 @@ function openBulkReportCards(keep){
 function openCoordRemarks(){
   const cards = bulkRcList(), m = $("brc_month").value;
   if(!cards.length){ toast("No report cards for this selection"); return; }
-  window._brcState = {m, sh:$("brc_shift").value, onlyEx:$("brc_onlyex").checked};
+  window._brcState = {m, sh:$("brc_shift").value, onlyEx:$("brc_onlyex").checked, period:$("brc_period").value};
   window._crCards = cards;
   openModal(`
     <h3>✍ Coordinator's remarks — ${fmtM(m)}${window._brcClass ? " · " + esc(window._brcClass) : ""}</h3>
@@ -10566,7 +10672,7 @@ function saveCoordRemarks(){
 async function bulkRcZip(){
   const cards = bulkRcList(); if(!cards.length) return;
   const m = $("brc_month").value, sh = $("brc_shift").value, cl = window._brcClass || "";
-  const folder = fileSafe(`Report Cards ${fmtM(m)}${sh ? " - " + sh : ""}${cl ? " - " + cl : ""}`), used = new Set(), files = [];
+  const folder = fileSafe(`Report Cards ${brcFrom() !== m ? fmtM(brcFrom()) + " to " : ""}${fmtM(m)}${sh ? " - " + sh : ""}${cl ? " - " + cl : ""}`), used = new Set(), files = [];
   $("brc_zip").disabled = $("brc_print").disabled = true;
   try{
     for(let i = 0; i < cards.length; i++){
@@ -10635,6 +10741,7 @@ function rcStage(e, cuts){
   if(cuts.mid) return "Tests after mid-term";
   return "Class tests";
 }
+let RCY_C = {at:0, m:{}};
 function rcYear(s, ex, from, to){
   if(!from || !to || from === to || !ex.length) return null;
   const st = exmCache(), stage = {}, sub = {};
@@ -10647,8 +10754,9 @@ function rcYear(s, ex, from, to){
   const stages = Object.entries(stage).map(([k, L])=>row(k, L)).sort((a,b)=>{ const ia = ORDER.indexOf(a.k), ib = ORDER.indexOf(b.k); return (ia < 0 ? 2.5 : ia) - (ib < 0 ? 2.5 : ib) || a.k.localeCompare(b.k); });
   const subjects = Object.entries(sub).map(([k, L])=>row(k, L)).sort((a,b)=>a.k.localeCompare(b.k));
   /* class position — saal bhar ke marks % par */
-  const me = exSum(ex).pct, peers = DB.students.filter(x=>x.status !== "Left").map(x=>stuAt(x, monthEnd(to))).filter(x=>x.shift === s.shift && x.course === s.course);
-  const L = peers.map(x=>{ const E = DB.exams.filter(e=>e.studentId===x.id && examShown(e) && (m=>m >= from && m <= to)(rcMonthOf(e))); return {id:x.id, pct:exSum(E).pct}; }).filter(r=>r.pct !== null).sort((a,b)=>b.pct - a.pct);
+  const me = exSum(ex).pct, ck = `${s.shift}|${s.course}|${from}|${to}`;
+  if(!RCY_C.at || Date.now() - RCY_C.at > 3000){ RCY_C = {at:Date.now(), m:{}}; }
+  const L = RCY_C.m[ck] || (RCY_C.m[ck] = DB.students.filter(x=>x.status !== "Left").map(x=>stuAt(x, monthEnd(to))).filter(x=>x.shift === s.shift && x.course === s.course).map(x=>{ const E = DB.exams.filter(e=>e.studentId===x.id && examShown(e) && (m=>m >= from && m <= to)(rcMonthOf(e))); return {id:x.id, pct:exSum(E).pct}; }).filter(r=>r.pct !== null).sort((a,b)=>b.pct - a.pct));
   L.forEach((r,i)=>{ r.rank = i && L[i-1].pct === r.pct ? L[i-1].rank : i + 1; });
   const mine = L.find(r=>r.id === s.id);
   return {stages, subjects, rank: mine && me !== null ? mine.rank : null, of: L.length, classAvg: L.length ? Math.round(L.reduce((a,r)=>a + r.pct, 0)/L.length) : null};
