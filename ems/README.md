@@ -1174,3 +1174,28 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
 - **"In the year report this exam is the"** sets Mid-term / Final / Other (`t.term`). The choice is in Create Exam and in ✏ Name.
   - The year report places the exam by this choice, not by the name, so "2nd Term Exams" and "Pre Mocks" count as the mid-term.
   - With no choice set, the name decides: "Mid…" = mid-term, "Final/Annual" = final.
+
+## v183 — Fee collection procedure (Admin / Fee Admin) and procedure KPI
+- Each staff member's **🏠 My Dashboard** gets a **💰 Fee collection procedure** panel for their own shift (the login's scope; no scope = both shifts). The Executive sees both shifts on 🎯 Staff KPIs. Steps:
+  1. **Checklist**: "Fee challans generated" and "Challans sent to all parents". Each has ✓ Done / ✗ Not done, recording who and when.
+  2. **7th, reminder**: lists the students whose challan was not fully paid by the 7th. Each row has:
+     - due amount and parent phone;
+     - **📲 WhatsApp** with a ready-made reminder, or **📲 Send all reminders**;
+     - **📞 Call result** (answered / promised a date / no answer / phone off / already paid / other) plus a written update.
+  3. **10th, final notice**: lists students still unpaid on the 10th, with **📲 Final notice** ("from the 11th not allowed to sit in class until the fee is cleared").
+  4. **New admissions** joined on the 15th or later: the fee must be paid within 3 days.
+- Students marked 🟡 "pays at month end" are not in the 7th / 10th lists.
+- From the 7th, the dashboard shows a red **🔔 Fee reminders due** note until every unpaid student is done.
+- **Parents' app (automatic):**
+  - from the 7th, a fee reminder notice;
+  - from the 10th, an **important** "Fee overdue — not allowed in class from the 11th" notice;
+  - each shows only while that child's challan for the month is unpaid.
+- **KPI is the procedure, not the amount.** From Dec 2026 the staff KPI sheet replaces the fee-% items (15th / 20th / 27th) with four auto-scored items:
+  - challans generated & sent;
+  - 7th reminder + call for every unpaid student;
+  - 10th notice for every unpaid student;
+  - new admissions paid.
+  - A student who paid before being contacted counts as done. If the procedure is followed, unpaid challans do not lower the KPI.
+- Data and server:
+  - `DB.feeProc[month] = {chk:{shift:{gen,sent}}, fu:{studentId:{wa7, call, wa10}}}`. The server merges staff saves, newest entry wins, so Morning and Evening admins never overwrite each other.
+  - Lists come from `GET /api/fee-proc?m=` (new `fee-proc.js`). Staff with a scope get only their shift.

@@ -529,12 +529,26 @@ function cleanSyllabus(x, tid, me) {
     topics: (Array.isArray(x.topics) ? x.topics : []).filter((t) => t && String(t.t || "").trim()).slice(0, 400).map((t) => ({
       id: cl(t.id, 30), t: cl(t.t, 300), m: mo(t.m), s: ["done", "part", "not"].includes(t.s) ? t.s : "", d: dt(t.d), c: cl(t.c, 1000) })) };
 }
+/* v183: fee procedure record — har entry {v?, by, at}; jo naya (at) wo jeete, kuch mitaya nahi jata */
+function mergeFeeProc(cur, nw) {
+  const out = JSON.parse(JSON.stringify(cur && typeof cur === "object" ? cur : {}));
+  if (!nw || typeof nw !== "object") return out;
+  const pick = (a, b) => (!a ? b : !b ? a : String(b.at || "") >= String(a.at || "") ? b : a);
+  Object.entries(nw).forEach(([m, P]) => { if (!/^\d{4}-\d{2}$/.test(m) || !P || typeof P !== "object") return;
+    const o = out[m] = out[m] || {}; o.chk = o.chk || {}; o.fu = o.fu || {};
+    Object.entries(P.chk || {}).forEach(([sh, c]) => { if (!c || typeof c !== "object") return; const x = o.chk[sh] = o.chk[sh] || {};
+      ["gen", "sent"].forEach((k) => { if (c[k] && typeof c[k] === "object") x[k] = pick(x[k], c[k]); }); });
+    Object.entries(P.fu || {}).forEach(([sid, f]) => { if (!f || typeof f !== "object") return; const x = o.fu[sid] = o.fu[sid] || {};
+      ["wa7", "call", "wa10"].forEach((k) => { if (f[k] && typeof f[k] === "object") x[k] = pick(x[k], f[k]); }); }); });
+  return out;
+}
 function keepProtected(data, role, sid) {
   const cur = JSON.parse(state.dataText) || {};
   /* v102: staff KPIs sirf Executive badalta hai; to-do list mein staff sirf apne kaam ka status / note badal sakta hai
      aur apne liye naya kaam (own) jor / hata sakta hai — kisi aur ka nahi, aur Executive ke diye kaam mita nahi sakta */
   data.staffKpis = cur.staffKpis || [];
   delete data.feeStats;                                     // v120: sirf dikhane ke liye (server har dafa banata hai)
+  data.feeProc = mergeFeeProc(cur.feeProc, data.feeProc);  // v183: Morning / Evening admin ek doosre ka record na mitayein
   /* v128: late time maaf karna (excused) / late minutes kam karna sirf Executive — baaqi staff ka time na badle to purana hisaab hi rahe */
   const oldEA = cur.empAttendance || {}, newEA = data.empAttendance;
   if (newEA && typeof newEA === "object") Object.keys(newEA).forEach((d) => { const day = newEA[d]; if (!day || typeof day !== "object") return;
@@ -908,9 +922,20 @@ function noticesFor(d, kids, key) {
   const t0 = pktToday();
   const fits = (n, st) => (!n.shift || n.shift === "All" || n.shift === st.shift || (n.shift === "Online" && st.mode === "Online"))
     && (!(n.classes || []).length || stuClasses(st).some((c) => n.classes.includes(c)));
-  return (d.notices || []).filter((n) => n && n.title && (!n.from || n.from <= t0) && (!n.to || n.to >= t0) && kids.some((k) => fits(n, k)))
+  const L = (d.notices || []).filter((n) => n && n.title && (!n.from || n.from <= t0) && (!n.to || n.to >= t0) && kids.some((k) => fits(n, k)))
     .sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 30)
     .map((n) => ({ id: n.id, title: n.title, text: n.text, important: !!n.important, date: String(n.at || "").slice(0, 10), seen: !!(n.seen && n.seen[key]) }));
+  /* v183: fee — 7 tareekh se reminder, 10 se "kal se class mein nahi" (sirf jab tak is mahine ka challan baqi; month-end wale nahi) */
+  const m = t0.slice(0, 7), dd = +t0.slice(8, 10), { paidOn } = require("./fee-proc");
+  if (dd >= 7) kids.forEach((st) => { if (st.feeMonthEnd) return;
+    const f = (d.fees || []).find((x) => x && x.studentId === st.id && x.month === m && (+x.amount || 0) - (+x.arrears || 0) > 0 && !paidOn(x)); if (!f) return;
+    const due = "Rs " + Math.round(bot.feeOutstanding(f)).toLocaleString("en-US"), mon = new Date(m + "-01T12:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    L.unshift(dd >= 10
+      ? { id: `fee10-${m}-${st.id}`, title: `Fee overdue — ${st.name}`, important: true, date: `${m}-10`, seen: false,
+          text: `The fee of ${st.name} for ${mon} (${due}) is still unpaid. As per the school's fee policy, ${st.name} will not be allowed to sit in class from the 11th until the fee is cleared. Please pay today or contact the office. If you have already paid, send the receipt here in the app.` }
+      : { id: `fee7-${m}-${st.id}`, title: `Fee reminder — ${st.name}`, important: false, date: `${m}-07`, seen: false,
+          text: `The fee of ${st.name} for ${mon} (${due}) is still unpaid. Kindly pay it at the earliest. If you have already paid, send the receipt here in the app.` }); });
+  return L;
 }
 const escHtml = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -1316,6 +1341,13 @@ const server = http.createServer(async (req, res) => {
       const page = String(body.page || "").replace(/[^\p{L}\p{N} /&()·-]/gu, "").slice(0, 60);
       if (page && !tooMany("act:" + (tid || role) + ":" + page + ":" + clientIp(req), 1, 10 * 60e3)) logAct(req, actWho(auth), "Viewed", page);
       return sendJson(res, 200, { ok: true });
+    }
+    /* v183: fee collection procedure — 7 / 10 tareekh ki list, naye admissions (raqam sirf unpaid walon ki — reminder ke liye) */
+    if (p === "/api/fee-proc" && req.method === "GET") {
+      if (role === "teacher") return sendJson(res, 403, { error: "Staff only" });
+      const m = /^\d{4}-\d{2}$/.test(url.searchParams.get("m") || "") ? url.searchParams.get("m") : pktToday().slice(0, 7);
+      const d = dbNow() || {}, all = require("./fee-proc").feeProcStats(d, m, pktToday()), sc = role === "exec" ? "" : scopeOf(auth.sid);
+      return sendJson(res, 200, { m, today: pktToday(), stats: sc ? { [sc]: all[sc] || { unpaid: [], r7: [], r10: [], adm: [] } } : all });
     }
     /* v151: server ke rozana backups — Executive dekh sakta hai ke kis din kitne challans the, aur ghayab challans wapas la sakta hai */
     if (p === "/api/backups" && req.method === "GET") {
