@@ -1550,7 +1550,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v181 · 8 Dec 2026";
+const BUILD = "v182 · 8 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -7971,7 +7971,7 @@ function examGroups(fm, fs, keys){
   const by = {};
   DB.tests.filter(t=>t.examId && (!fm || testRcMonth(t) === fm) && (!fs || t.shift===fs) && (!IS_TEACHER || keys.includes(t.shift+"|"+t.course))).forEach(t=>{
     const g = by[t.examId] = by[t.examId] || {id:t.examId, name:t.examName || t.name, shift:t.shift, tests:[], from:t.date, to:t.date};
-    g.tests.push(t); if(t.date < g.from) g.from = t.date; if(t.date > g.to) g.to = t.date;
+    g.tests.push(t); { const nm = t.examName || t.name; if(nm && !g.name.split(" / ").includes(nm)) g.name += " / " + nm; }   // v182: class-wise naam if(t.date < g.from) g.from = t.date; if(t.date > g.to) g.to = t.date;
   });
   return Object.values(by).sort((a,b)=>String(b.from).localeCompare(String(a.from)));
 }
@@ -7988,7 +7988,7 @@ function drawExamGroups(list){
         <td><span class="badge ${n && d>=n ? "b-paid" : d ? "b-freeze" : "b-unpaid"}">${d} / ${n}</span></td>
         <td style="white-space:nowrap"><button class="btn-black btn-sm" onclick="$('testFExam').value='${g.id}';renderTests()">Papers</button>
           <button class="btn-line btn-sm" onclick="openExamSyllabus('${g.id}')">📚 Syllabus</button>
-          ${IS_TEACHER ? "" : `<button class="btn-line btn-sm" onclick="openDatesheet('${g.id}')">📅 Datesheet</button><button class="btn-line btn-sm" onclick="examReportCards('${g.id}')">📄 Report cards</button><br><button class="btn-line btn-sm" onclick="setExamDeadline('${g.id}')">⏰ Deadline</button><button class="btn-line btn-sm" onclick="openExamForm('${g.id}')">+ Classes / papers</button>
+          ${IS_TEACHER ? "" : `<button class="btn-line btn-sm" onclick="openDatesheet('${g.id}')">📅 Datesheet</button><button class="btn-line btn-sm" onclick="examReportCards('${g.id}')">📄 Report cards</button><br><button class="btn-line btn-sm" onclick="openExamRename('${g.id}')">✏ Name</button><button class="btn-line btn-sm" onclick="setExamDeadline('${g.id}')">⏰ Deadline</button><button class="btn-line btn-sm" onclick="openExamForm('${g.id}')">+ Classes / papers</button>
           <button class="btn-line btn-sm" onclick="examMarksCSV('${g.id}')">⬇ Result CSV</button>
           <button class="btn-danger btn-sm" onclick="delExamGroup('${g.id}')">Delete</button>`}</td></tr>`; }).join("")}
     </tbody></table></div></div>`;
@@ -8011,6 +8011,7 @@ function openExamForm(examId){
       <div class="field"><label>Total marks (per paper — can change later)</label><input type="number" id="ex_total" value="${o.total || 50}" min="1" onchange="exGrid(true)"></div>
       <div class="field"><label>Marks entry deadline (11:59 PM)</label><input type="date" id="ex_due" value="${esc(o.marksDue || "")}"></div>
       <div class="field"><label>📚 Teachers enter the syllabus by</label><input type="date" id="ex_syl" value="${esc(o.sylDue || "")}"></div>
+      ${examId ? "" : `<div class="field"><label>In the year report this exam is the</label><select id="ex_term"><option value="mid">Mid-term (2nd Term / Pre Mocks…)</option><option value="final">Final / annual exam</option><option value="other">Other exam</option></select></div>`}
     </div>
     <div class="field"><label>Classes</label><div id="ex_cls" class="chips"></div></div>
     <div id="ex_grid"></div>
@@ -8070,7 +8071,8 @@ function saveExamGroup(){
   if(EXF.examId) DB.tests.filter(t=>t.examId===examId).forEach(t=>{ if(sylDue) t.sylDue = sylDue; else delete t.sylDue; });
   papers.forEach(x=>{
     DB.tests.push({id:uid(), examId, examName:name, name, date:x.date, shift:sh, course:x.c, subject:x.subj, teacherId:x.tid, total:x.total,
-      by:"admin", createdOn:todayStr(), createdBy:ROLE_LABEL, ...($("ex_due") && $("ex_due").value ? {marksDue:$("ex_due").value} : {}), ...(sylDue ? {sylDue} : {}), ...(pub ? {pub:true} : {})});
+      by:"admin", createdOn:todayStr(), createdBy:ROLE_LABEL, ...($("ex_due") && $("ex_due").value ? {marksDue:$("ex_due").value} : {}), ...(sylDue ? {sylDue} : {}), ...(pub ? {pub:true} : {}),
+      ...((()=>{ const old = DB.tests.find(t=>t.examId===examId && t.term); const v = old ? old.term : $("ex_term") ? $("ex_term").value : ""; return v ? {term:v} : {}; })())});
     if(x.tid) mem[subjTeacherKey(sh, x.c, x.subj)] = x.tid;
   });
   const noT = papers.filter(x=>!x.tid).length;
@@ -8148,6 +8150,27 @@ function examReportCards(examId){
   window._brcState = {m, sh:ts[0].shift, onlyEx:true, period:"year", from:syMonths(yr)[0]};
   const cls = [...new Set(ts.map(t=>t.course))]; window._brcClass = cls.length === 1 ? cls[0] : "";
   openBulkReportCards(true);
+}
+/* v182: exam ka naam badlo — har class ka alag naam ho sakta hai (e.g. FT1/FT2 "2nd Term Exams", O1/O2 "Pre Mocks") */
+function openExamRename(examId){
+  const ts = DB.tests.filter(t=>t.examId===examId); if(!ts.length) return;
+  const cls = [...new Set(ts.map(t=>t.course))].sort(classSort), term = examTerm(ts[0]);
+  openModal(`<h3>✏ Exam name</h3>
+    <p class="sub" style="margin-bottom:10px">Each class can have its own name. It shows on papers, marks, the datesheet in the parents' app and report cards (old marks are renamed too).</p>
+    ${cls.map(c=>`<div class="field"><label>${esc(c)}</label><input class="exr-n" data-c="${esc(c)}" value="${esc((ts.find(t=>t.course===c)||{}).examName || "")}"></div>`).join("")}
+    <div class="field"><label>In the year report this exam is the</label><select id="exr_term">${[["mid","Mid-term (2nd Term / Pre Mocks…)"],["final","Final / annual exam"],["other","Other exam"]].map(([k,v])=>`<option value="${k}" ${term===k?"selected":""}>${v}</option>`).join("")}</select></div>
+    <div class="modal-foot"><button class="btn-line" onclick="closeModal()">Cancel</button><button class="btn-red" onclick="saveExamRename('${examId}')">Save</button></div>`);
+}
+function saveExamRename(examId){
+  const names = {}; let bad = 0;
+  document.querySelectorAll("#modalBox .exr-n").forEach(x=>{ const v = x.value.trim(); if(!v) bad++; names[x.dataset.c] = v; });
+  if(bad){ toast("Write a name for every class"); return; }
+  const term = $("exr_term").value, ids = new Map();
+  DB.tests.filter(t=>t.examId===examId).forEach(t=>{ const old = t.examName || t.name, nw = names[t.course] || old;
+    if(t.name === old || !t.name) t.name = nw; else t.name = String(t.name).replace(old, nw);
+    t.examName = nw; t.term = term; ids.set(t.id, t.name); });
+  DB.exams.forEach(e=>{ if(ids.has(e.testId)) e.exam = ids.get(e.testId); });
+  save(); closeModal(); renderTests(); toast("✓ Exam name updated");
 }
 function delExamGroup(id){
   const ts = DB.tests.filter(t=>t.examId===id); if(!ts.length) return;
@@ -10732,9 +10755,11 @@ const acadYears = () => { const now = syYearNow(), y0 = +now.slice(0,4), out = [
 function rcPickYear(yr){
   if(!yr) return; const M = syMonths(yr); $("rc_from").value = M[0]; $("rc_to").value = M[11] > thisMonth() ? thisMonth() : M[11]; renderReportCard();
 }
+/* v182: exam report mein kis jagah — t.term ("mid" / "final" / "other") office ne chuna ho to wohi, warna naam se ("Mid…", "Final/Annual") */
+const examTerm = t => !t || !t.examId ? "" : t.term || (/mid/i.test(t.examName || t.name || "") ? "mid" : /final|annual/i.test(t.examName || t.name || "") ? "final" : "other");
 function rcStage(e, cuts){
   const t = e.testId && exmCache().test.get(e.testId), nm = String((t && (t.examName || (t.examId ? t.name : ""))) || "");
-  if(t && t.examId){ if(/mid/i.test(nm)) return "Mid-term exam"; if(/final|annual/i.test(nm)) return "Final exam"; return nm ? "Exam: " + nm.replace(/\s*[—-].*$/, "") : "Exam"; }
+  if(t && t.examId){ const k = examTerm(t); if(k === "mid") return "Mid-term exam"; if(k === "final") return "Final exam"; return nm ? "Exam: " + nm.replace(/\s*[—-].*$/, "") : "Exam"; }
   const d = String(e.date||"");
   if(cuts.mid && d < cuts.mid) return "Tests before mid-term";
   if(cuts.fin && d > cuts.fin) return "Tests after final";
@@ -10747,7 +10772,7 @@ function rcYear(s, ex, from, to){
   const st = exmCache(), stage = {}, sub = {};
   let mid = "", fin = "";
   ex.forEach(e=>{ const t = e.testId && st.test.get(e.testId); const nm = String((t && (t.examName || t.name)) || ""); if(!(t && t.examId)) return;
-    if(/mid/i.test(nm) && (!mid || e.date < mid)) mid = e.date; if(/final|annual/i.test(nm) && (!fin || e.date < fin)) fin = e.date; });
+    const k = examTerm(t); if(k === "mid" && (!mid || e.date < mid)) mid = e.date; if(k === "final" && (!fin || e.date < fin)) fin = e.date; });
   const ORDER = ["Class tests", "Tests before mid-term", "Mid-term exam", "Tests after mid-term", "Final exam", "Tests after final"];
   ex.forEach(e=>{ const k = rcStage(e, {mid, fin}); (stage[k] = stage[k] || []).push(e); (sub[e.subject || "General"] = sub[e.subject || "General"] || []).push(e); });
   const row = (k, L) => ({k, n:L.length, ...exSum(L)});
