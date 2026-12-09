@@ -1034,6 +1034,7 @@ label.chk input{width:auto}
       <label class="chk" style="margin-bottom:10px"><input type="checkbox" id="caOnline"> 🟢 Online class</label>
       <button class="btn-black" onclick="caMarkAll('P')">All Present</button>
       <button class="btn-red" onclick="saveClassAtt()">Save Class Attendance</button>
+      <button class="btn-line" onclick="openCaBulk()" title="Mark many past classes at once — e.g. a new or online student's classes so far">📅 Mark past classes</button>
     </div>
     <div id="caWarn"></div>
     <div class="tbl-wrap"><table>
@@ -1553,7 +1554,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v191 · 9 Dec 2026";
+const BUILD = "v192 · 9 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -10022,6 +10023,45 @@ function loadClassAtt(){
     : `<tr><td colspan="4" class="empty">${c ? "No active students in this class / subject" : "—"}</td></tr>`;
   renderCaLog();
   if(!IS_TEACHER) renderBunks();
+}
+/* v192: pichli classes ek saath — chuni class + subject, aik bacha (ya sab), din (tareekh se tareekh, hafte ke din) → har tick ki hui tareekh ka record */
+function openCaBulk(){
+  const [csh, c] = caSplit($("caClass").value), subj = $("caSubject").value;
+  if(!c){ toast("Choose the class first"); return; }
+  const L = caStudents(c, subj, todayStr(), csh);
+  openModal(`<h3>📅 Mark past classes — ${csh === "Online" ? "🌐 Online · " : ""}${esc(c)} · ${esc(subj)}</h3>
+    <p class="sub" style="margin-bottom:8px">Pick the student, the start date and the class days. Every matching date is listed — untick the days the class was not held, then save. Days already marked keep their other students; this student's mark is set.</p>
+    <div class="grid2"><div class="field"><label>Student</label><select id="cb_stu"><option value="">All students in the list (${L.length})</option>${L.map(st=>`<option value="${st.id}">${esc(st.name)} (${esc(st.regNo||"")})</option>`).join("")}</select></div>
+      <div class="field"><label>Mark as</label><select id="cb_s">${ATT_ORDER.map(k=>`<option value="${k}">${ATT_LABEL[k]}</option>`).join("")}</select></div>
+      <div class="field"><label>From</label><input type="date" id="cb_from" value="${thisMonth()}-01" max="${todayStr()}" onchange="caBulkDates()"></div>
+      <div class="field"><label>To</label><input type="date" id="cb_to" value="${todayStr()}" max="${todayStr()}" onchange="caBulkDates()"></div></div>
+    <div class="field"><label>Class days</label><div class="chips">${[1,2,3,4,5,6,0].map(d=>`<label class="chk" style="margin:0 10px 4px 0"><input type="checkbox" class="cb-wd" value="${d}" onchange="caBulkDates()"> ${WEEK[d]}</label>`).join("")}</div></div>
+    <div id="cb_list"></div>
+    <div class="modal-foot"><button class="btn-line" onclick="closeModal()">Cancel</button><button class="btn-red" id="cb_go" onclick="saveCaBulk()">Save</button></div>`, true);
+  window._cb = {csh, c, subj};
+  caBulkDates();
+}
+function caBulkDates(){
+  const f = $("cb_from").value, t = $("cb_to").value, wd = [...document.querySelectorAll(".cb-wd:checked")].map(x=>+x.value), out = [];
+  if(f && t && f <= t && wd.length){ let d = new Date(f + "T12:00:00Z"); const end = new Date(t + "T12:00:00Z");
+    while(d <= end && out.length < 400){ if(wd.includes(d.getUTCDay())) out.push(d.toISOString().slice(0,10)); d = new Date(+d + 864e5); } }
+  const {csh, c, subj} = window._cb || {};
+  $("cb_list").innerHTML = out.length ? `<div class="sub" style="margin:4px 0"><b id="cb_n">${out.length}</b> classes ticked</div><div style="display:flex;flex-wrap:wrap;gap:6px;max-height:36vh;overflow:auto">${out.map(d=>{ const has = (DB.classAtt||[]).some(r=>r.id === caRid(d, csh, c, subj));
+      return `<label class="chk" style="margin:0;border:1px solid var(--line);border-radius:8px;padding:4px 8px"><input type="checkbox" class="cb-d" value="${d}" checked onchange="$('cb_n').textContent=document.querySelectorAll('.cb-d:checked').length"> ${new Date(d+"T12:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}${has ? ` <span class="sub">(marked)</span>` : ""}${holidayOn(d, csh) ? ` <span class="sub">holiday</span>` : ""}</label>`; }).join("")}</div>`
+    : `<div class="note">Tick the class days above to list the dates.</div>`;
+}
+function saveCaBulk(){
+  const {csh, c, subj} = window._cb || {}, sid = $("cb_stu").value, st = $("cb_s").value, D = [...document.querySelectorAll(".cb-d:checked")].map(x=>x.value);
+  if(!D.length){ toast("No dates ticked"); return; }
+  const ids = sid ? [sid] : caStudents(c, subj, todayStr(), csh).map(x=>x.id);
+  const tid = IS_TEACHER ? MY_TID : ((ids.map(stuById).flatMap(x=>(x && x.subjects)||[]).find(x=>x.teacherId && subjLike(x.name, subj))||{}).teacherId || $("caTeacher").value || "");
+  if(!tid){ toast("Choose the teacher on the class attendance page first"); return; }
+  DB.classAtt = DB.classAtt || []; let n = 0;
+  D.forEach(d=>{ const id = caRid(d, csh, c, subj); let r = DB.classAtt.find(x=>x.id===id);
+    if(r && IS_TEACHER && r.teacherId !== MY_TID) return;
+    if(!r){ r = {id, date:d, shift:csh, course:c, subject:subj, teacherId:tid, online:csh === "Online", marks:{}, savedAt:new Date().toISOString(), by:ROLE_LABEL, bulk:true}; DB.classAtt.push(r); }
+    ids.forEach(x=>{ r.marks[x] = st; }); n++; });
+  save(); closeModal(); loadClassAtt(); toast(`✓ ${n} class${n>1?"es":""} marked ${ATT_LABEL[st]}${sid ? " for " + ((stuById(sid)||{}).name||"") : ` for ${ids.length} students`}`);
 }
 function caClassChanged(){ $("caSubject").innerHTML = ""; if(!IS_TEACHER) $("caTeacher").value = ""; loadClassAtt(); }
 function caTeacherChanged(){ $("caOnline").checked = !!(empById($("caTeacher").value)||{}).online; }
