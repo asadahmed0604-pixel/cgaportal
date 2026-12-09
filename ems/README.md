@@ -1242,3 +1242,16 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
 - A Trial student is **not active**: not counted in active students, not listed in attendance, class attendance, tests or teachers' lists, and not on the 7th / 10th fee lists.
 - When the trial challan is **fully paid**, the student becomes **Active** automatically (app and server), with `statusSince` / `trialPaidOn`.
 - "Trial" is also in the status filters and the profile status menu (purple badge).
+
+## v188 — Online students: the teacher sets their own timetable
+- A teacher who is the subject teacher of an online student (student Mode = Online, subject → teacher) sees **🌐 Set my online timetable** on their dashboard.
+  - For each online class + subject, they tick days and set times (a different time per day is allowed).
+  - It is saved in the teacher's own record as `shift: "Online"` assignments. The server accepts only the teacher's own Online assignments for online classes they teach.
+  - It shows in "My classes and timings" too.
+- The office can also set it: Employees → Edit → Assign now has **Online** as a shift.
+- **Parents' / student app timetable**: an online student now sees only their online timetable, from their own subject teachers, not the onsite class's.
+- With these, an online student's own teacher can also:
+  - create tests for the 🌐 Online class;
+  - mark class attendance;
+  - give homework and assignments.
+  - The student sees all of it in the app (this was already in place from v155).
