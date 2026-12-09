@@ -28,7 +28,7 @@ function childrenOf(db, key) {
     s.status !== "Left" && [s.fatherPhone, s.motherPhone, s.phone].some((p) => phoneKeys(p).includes(key)));
 }
 
-const { takesSubj, classPosition, resultsHold, absZero } = require("./student-report");
+const { takesSubj, classPosition, resultsHold, absZero, attOf } = require("./student-report");
 const { remarkText } = require("./remarks");   // v110: chhote remarks → tafseeli     // v97: Morning — na liya hua subject
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -95,7 +95,7 @@ const KV = (rows) => ({ t: "kv", rows });          // [[label, value], ...]
 const LI = (items) => ({ t: "li", items });
 
 function attendance(db, s, today) {
-  const att = db.attendance || {};
+  const att = attOf(db, s);                                    // v193: online bacha — class attendance se
   const month = today.slice(0, 7);
   const since = ymd(new Date(Date.now() - 30 * 864e5));
   const rows = Object.keys(att).filter((d) => att[d] && att[d][s.id]).sort();

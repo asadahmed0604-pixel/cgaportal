@@ -15,6 +15,15 @@ const HW_QUALITY = { good: "Good", incomplete: "Incomplete", poor: "Poor work", 
 const pct = (n, d) => (d ? Math.round((n * 100) / d) : null);
 const ATT_KEYS = ["P", "L", "A", "E"];
 
+/* v193: online bacha — gate attendance nahi lagti; us ki haazri class attendance (classAtt) se: har din ka record {s} (aik din mein do classes → behtar wala) */
+function attOf(db, st) {
+  if (!st || !(st.mode === "Online" || st.shift === "Online")) return db.attendance || {};
+  const out = {}, rank = { P: 4, L: 3, E: 2, A: 1 };
+  (db.classAtt || []).forEach((c) => { const k = c && c.marks && c.marks[st.id]; if (!k || !c.date) return;
+    const cur = out[c.date] && out[c.date][st.id];
+    if (!cur || (rank[k] || 0) > (rank[cur.s] || 0)) out[c.date] = { [st.id]: { s: k, shift: "Online", subject: c.subject || "" } }; });
+  return out;
+}
 function attCount(att, sid, dates) {
   const c = { P: 0, L: 0, A: 0, E: 0 };
   dates.forEach((d) => { const r = att[d] && att[d][sid]; if (r && ATT_KEYS.includes(r.s)) c[r.s]++; });
@@ -104,7 +113,7 @@ function posParts(db, st, month) {
   homeworkOf(db, st).forEach((h) => { const due = h.dueDate || h.dateGiven || ""; if (!String(due).startsWith(month)) return;
     const d = (h.done || {})[st.id];
     if (d) { hn++; hs += typeof d === "string" && h.dueDate && d > h.dueDate ? 50 : 100; } else if (due < today && !(h.absent || {})[st.id]) hn++; });   // v132: absent nahi ginta
-  const att = db.attendance || {}; let P = 0, La = 0, A = 0;
+  const att = attOf(db, st); let P = 0, La = 0, A = 0;
   Object.keys(att).forEach((d) => { if (!d.startsWith(month)) return; const r = att[d] && att[d][st.id]; if (!r) return; if (r.s === "P") P++; else if (r.s === "L") La++; else if (r.s === "A") A++; });
   let beh = 100;
   (st.remarks || []).forEach((r) => { if (!String(r.d || "").startsWith(month)) return;
@@ -140,7 +149,7 @@ const homeworkOf = (db, st) => (db.homework || []).filter((h) => h && hwJoined(s
     && (!h.subject || !mine(st).length || mine(st).some((x) => subjLike(x.name, h.subject))))
   .sort((a, b) => String(b.dateGiven).localeCompare(String(a.dateGiven)));
 function studentReport(db, st, today) {
-  const att = db.attendance || {}, month = today.slice(0, 7);
+  const att = attOf(db, st), month = today.slice(0, 7);
   const since = new Date(Date.parse(today + "T00:00:00Z") - 30 * 864e5).toISOString().slice(0, 10);
   const days = Object.keys(att).filter((d) => att[d] && att[d][st.id]).sort();
   const mDays = days.filter((d) => d.startsWith(month));
@@ -237,5 +246,6 @@ function studentReport(db, st, today) {
 }
 
 module.exports = {
+  attOf,
   absZero,
   HW_QUALITY, studentReport, classesFor, homeworkOf, takesSubj, classPosition, resultsHold };

@@ -1303,3 +1303,11 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   4. **Save** writes or updates a class-attendance record for each date.
 - On a day already marked, other students keep their marks; only this student's mark is set.
 - Teachers can use it for their own classes. The teacher is taken from the student's subject teacher.
+
+## v193 — Online students' attendance comes from class attendance
+- Online students have no gate (daily) attendance. Their attendance is the **class attendance** their teacher marks, including 📅 Mark past classes. If there are two classes on one day, the better mark counts.
+- It is now used in:
+  - the parents' / student app: My Report attendance, the today / month / 30-day counts and the last-14-days strip;
+  - the parents' chat "Attendance" answer;
+  - the class position;
+  - office: student profile → Attendance tab, report cards (attendance %), and the profile summary.
