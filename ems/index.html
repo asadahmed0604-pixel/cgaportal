@@ -1554,7 +1554,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v192 · 9 Dec 2026";
+const BUILD = "v193 · 9 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -3408,10 +3408,18 @@ function renderGallery(){
 }
 
 /* ---------- Attendance summary for profile ---------- */
+/* v193: online bacha — haazri class attendance se (gate attendance nahi lagti); aik din mein do classes → behtar wala */
+function stuAttMap(sid){
+  const st = stuById(sid); if(!isOnline(st)) return DB.attendance || {};
+  const out = {}, rank = {P:4, L:3, E:2, A:1};
+  (DB.classAtt||[]).forEach(c=>{ const k = c && c.marks && c.marks[sid]; if(!k || !c.date) return; const cur = out[c.date] && out[c.date][sid];
+    if(!cur || (rank[k]||0) > (rank[cur.s]||0)) out[c.date] = {[sid]: {s:k, shift:"Online", t:c.subject || ""}}; });
+  return out;
+}
 function attSummary(sid, doj){
-  let P=0,A=0,L=0,E=0;
-  for(const d in DB.attendance){
-    const r=DB.attendance[d][sid]; if(!r) continue;
+  let P=0,A=0,L=0,E=0; const AT = stuAttMap(sid);
+  for(const d in AT){
+    const r=AT[d][sid]; if(!r) continue;
     if(r.s==="P")P++; else if(r.s==="A")A++; else if(r.s==="L")L++; else if(r.s==="E")E++;
   }
   let wd=0; const start=new Date((doj||todayStr())+"T00:00"), end=new Date();
@@ -3452,8 +3460,8 @@ function openProfile(id){
       </select>${done ? ` <select onchange="hwSetQ('${h.id}','${id}',this.value)" style="width:auto;padding:5px 8px">${hwQOpts(hwQ(h, id))}</select>` : ""}</td>
     </tr>`;
   }).join("");
-  const attRows = Object.keys(DB.attendance).filter(d=>DB.attendance[d][id]).sort().reverse().slice(0,60)
-    .map(d=>{ const r=DB.attendance[d][id]; return `<tr><td>${fmtD(d)}</td><td><span class="badge b-${r.s}">${ATT_LABEL[r.s]||r.s}</span></td><td>${r.t||"—"}</td><td>${r.shift||""}</td></tr>`; }).join("");
+  const AT = stuAttMap(id), attRows = Object.keys(AT).filter(d=>AT[d][id]).sort().reverse().slice(0,60)
+    .map(d=>{ const r=AT[d][id]; return `<tr><td>${fmtD(d)}</td><td><span class="badge b-${r.s}">${ATT_LABEL[r.s]||r.s}</span></td><td>${r.t||"—"}</td><td>${r.shift||""}</td></tr>`; }).join("");
   openModal(`
     <h3>Student Profile</h3>
     <div class="profile-top">
@@ -10813,10 +10821,10 @@ function rcBackHTML(d, forPrint, range){
    Har bache ka aik page: us mahine ke tests, us mahine ki attendance, class mein position aur average,
    aur us mahine ke (parent ko dikhne wale) teacher remarks. Print → "Save as PDF" se aik PDF. */
 function attInRange(sid, from, to){
-  let P=0, A=0, L=0, E=0;
-  Object.keys(DB.attendance).forEach(d=>{
+  let P=0, A=0, L=0, E=0; const AT = stuAttMap(sid);
+  Object.keys(AT).forEach(d=>{
     const m = d.slice(0,7); if((from && m < from) || (to && m > to)) return;
-    const r = DB.attendance[d][sid]; if(!r) return;
+    const r = AT[d][sid]; if(!r) return;
     if(r.s==="P")P++; else if(r.s==="A")A++; else if(r.s==="L")L++; else if(r.s==="E")E++;
   });
   const marked = P+A+L+E;
