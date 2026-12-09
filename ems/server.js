@@ -335,7 +335,7 @@ function teacherView(d, tid) {
   return {
     /* v60: Morning class ke sab bache khud (class se); Evening mein sirf apne subject wale (client wahi hisaab lagata hai) */
     students: students.map((st) => ({
-      id: st.id, name: st.name, regNo: st.regNo, course: st.course, course2: st.course2, shift: st.shift, status: st.status, mode: st.mode,
+      id: st.id, name: st.name, regNo: st.regNo, course: st.course, course2: st.course2, shift: st.shift, status: st.status, mode: st.mode, onlineType: st.onlineType || "",
       statusSince: st.statusSince, doj: st.doj, joinMonth: st.joinMonth, roster: st.roster, group: st.group,
       subjects: mine(st).map((x) => ({ name: x.name, teacherId: x.teacherId || "" })),
       hasSubj: (st.subjects || []).length > 0 })),      // v84: bache ke subjects maloom hain (teacher ko sirf apne wale bheje jate hain)
@@ -500,7 +500,9 @@ function teacherMerge(data, tid) {
         const dl = (Array.isArray(a.dayList) ? a.dayList : []).map(Number).filter((d) => d >= 0 && d <= 6);
         const slots = {}; if (a.slots && typeof a.slots === "object") Object.entries(a.slots).forEach(([d, sl]) => { if (dl.includes(+d) && sl && okT(sl.from)) slots[d] = { from: sl.from, to: okT(sl.to) ? sl.to : "" }; });
         if (!dl.length || !okT(a.from)) return;
-        clean.push({ course: a.course, shift: "Online", ...(a.subject ? { subject: String(a.subject).slice(0, 60) } : {}), dayList: dl, days: String(a.days || "").slice(0, 40), from: a.from, to: okT(a.to) ? a.to : "", ...(Object.keys(slots).length ? { slots } : {}) }); });
+        const one = a.stu && (cur.students || []).find((st) => st.id === a.stu && isOnlineSt(st) && (st.subjects || []).some((x) => x.teacherId === tid));   // v189: one-to-one bacha
+        if (a.stu && !one) return;
+        clean.push({ course: a.course, shift: "Online", ...(a.subject ? { subject: String(a.subject).slice(0, 60) } : {}), ...(one ? { stu: one.id, stuName: String(one.name || "").slice(0, 60) } : {}), dayList: dl, days: String(a.days || "").slice(0, 40), from: a.from, to: okT(a.to) ? a.to : "", ...(Object.keys(slots).length ? { slots } : {}) }); });
       me0.assignments = (me0.assignments || []).filter((a) => a.shift !== "Online").concat(clean); } }
   return Object.assign(cur, { tests, exams, classAtt, homework, ptms, stuNotes, skillDev, skillGroups, concerns, syllabus, audits });
 }
@@ -919,6 +921,7 @@ function timetableFor(d, st) {
   (d.employees || []).forEach((e) => (e.assignments || []).forEach((a) => {
     if (!a || a.shift !== sh || !cls.includes(a.course)) return;
     if (sh === "Online" && myT.size && !myT.has(e.id)) return;                                // us ke apne subject teachers
+    if (sh === "Online" && (a.stu ? a.stu !== st.id : st.onlineType === "one")) return;      // v189: one-to-one ka apna, batch ka class wala
     const dl = Array.isArray(a.dayList) && a.dayList.length ? a.dayList : TT_DAY_SET[a.days] || TT_DAY_SET["Mon–Fri"];
     dl.forEach((wd) => { const sl = a.slots && a.slots[wd] ? a.slots[wd] : a.from ? { from: a.from, to: a.to || "" } : null; if (!sl || !sl.from) return;
       (days[wd] = days[wd] || []).push({ from: sl.from, to: sl.to || "", subject: a.subject || "", teacher: String(e.name || "").split(" ")[0], course: a.course }); });

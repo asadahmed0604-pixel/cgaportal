@@ -1255,3 +1255,18 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - mark class attendance;
   - give homework and assignments.
   - The student sees all of it in the app (this was already in place from v155).
+
+## v189 — Online one-to-one / Online batch, and online teachers in the subject dropdown
+- Student profile → **Mode of education** has three options:
+  - **Onsite**
+  - **🌐 Online — one to one**
+  - **🌐 Online — batch**
+  - Stored as `mode: "Online"` plus `onlineType: "one" | "batch"`. Older online students count as batch. The students list shows "🌐 Online 1:1" or "🌐 Online batch".
+- **Subject teacher dropdown follows the mode.**
+  - An online student lists only **online teachers**: Employees → Teaching = Online, or **Onsite + Online** for a CGA teacher who also teaches online.
+  - An onsite student lists only onsite teachers (Onsite or Onsite + Online).
+  - An already-chosen teacher who doesn't fit stays selected, with a note.
+- **Online timetable**:
+  - The teacher sets one timetable per **batch** (class + subject).
+  - For a **one-to-one** student, the teacher sets that student's own timetable (`stu` on the assignment; the server checks the student is online and taught by that teacher).
+  - In the app, a one-to-one student sees only their own slots, and a batch student sees only the batch slots.
