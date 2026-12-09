@@ -935,7 +935,7 @@ label.chk input{width:auto}
   <div id="mdConcerns"></div>
   <div class="panel" style="margin-bottom:16px" id="mdClPanel"><h3>✅ Classes taken — <span id="mdClM"></span></h3><p class="sub" style="margin:4px 0 10px">Marked by the office for each of your scheduled classes.</p><div id="mdCl"></div></div>
   <div class="panel" style="margin-bottom:16px"><h3>📈 My live KPI — <span id="mdKpiM"></span></h3><p class="sub" style="margin:4px 0 10px">All from current data — tests, marks, remarks, homework, syllabus tracker, attendance, class audit and the coordinator's monthly checklist.</p><div id="mdKpi"></div></div>
-  <div class="panel"><h3>⏰ My classes and timings</h3><p class="sub" style="margin:4px 0 10px" id="mdToday"></p><div id="mdTT"></div></div>
+  <div class="panel"><h3>⏰ My classes and timings</h3><button class="btn-red btn-sm" id="mdOnlineBtn" style="display:none;float:right;margin-top:-30px" onclick="openOnlineTT()">🌐 Set my online timetable</button><p class="sub" style="margin:4px 0 10px" id="mdToday"></p><div id="mdTT"></div></div>
   <div class="grid2" style="margin-top:16px">
     <div class="panel"><h3>🗓 My attendance — <span id="mdAttM"></span></h3><p class="sub" style="margin:4px 0 10px">Marked by the office — view only, cannot be changed here.</p><div id="mdAtt"></div></div>
     <div class="panel"><h3>📝 Marks pending</h3><div id="mdPend"></div></div>
@@ -1553,7 +1553,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v187 · 8 Dec 2026";
+const BUILD = "v189 · 9 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -3043,7 +3043,7 @@ function renderStudents(){
       <td><b>${i+1}</b></td>
       <td>${avatarHTML(s)}</td>
       <td><b>${esc(s.regNo)}</b></td>
-      <td>${esc(s.name)}${s.mode==="Online" ? ` <span class="badge b-paid">Online</span>` : ""}${s.feeMonthEnd ? ` <span class="badge b-freeze fee-only" title="Pays at month end — not counted in the 'fee 100% by the 20th' KPI">🟡 month-end</span>` : ""}${(t=>t ? ` <span class="badge b-freeze" title="Also studies in the ${t.shift} shift — ${esc(t.course)}">🌗 + ${t.shift} ${esc(t.course)}</span>` : "")(twinOf(s))}</td>
+      <td>${esc(s.name)}${s.mode==="Online" ? ` <span class="badge b-paid">${onlineTypeTxt(s)}</span>` : ""}${s.feeMonthEnd ? ` <span class="badge b-freeze fee-only" title="Pays at month end — not counted in the 'fee 100% by the 20th' KPI">🟡 month-end</span>` : ""}${(t=>t ? ` <span class="badge b-freeze" title="Also studies in the ${t.shift} shift — ${esc(t.course)}">🌗 + ${t.shift} ${esc(t.course)}</span>` : "")(twinOf(s))}</td>
       <td>${esc(s.fatherName)}</td>
       <td>${esc(classLabelOf(s))}</td>
       <td>${esc(s.shift)}</td>
@@ -3088,7 +3088,8 @@ function openStudentForm(id, prefill){
       <div class="field"><label>Class *</label><select id="f_course" onchange="course2Sync();subjModeSync()">${courseOptions(s.course, s.shift||"Morning")}</select></div>
       <div class="field" id="f_c2Wrap" style="display:${(s.shift||"Morning")==="Evening"?"block":"none"}"><label>2nd class (Evening — optional)</label><select id="f_course2" onchange="subjModeSync()" data-cur="${esc(s.course2||"")}"></select></div>
       ${s.id ? "" : `<div class="field fee-only"><label>Registration fee (Rs) — only on the ${fmtM(wm())} challan</label><input type="number" id="f_reg" placeholder="e.g. 5000"></div>`}
-      <div class="field"><label>Mode of education</label><select id="f_mode">${["Onsite","Online"].map(x=>`<option ${(s.mode||"Onsite")===x?"selected":""}>${x}</option>`).join("")}</select></div>
+      <div class="field"><label>Mode of education</label><select id="f_mode" onchange="drawSubjs();$('f_subjTeacher').innerHTML=teacherOpts('')">${STU_MODES.map(([v,l])=>`<option value="${v}" ${stuModeVal(s)===v?"selected":""}>${l}</option>`).join("")}</select>
+        <div class="sub">Online students get an online teacher (Employees → Teaching: Online or Onsite + Online).</div></div>
       <div class="field fee-only" id="f_feeWrap"><label id="f_feeLbl">Monthly Fee (Rs)</label><input type="number" id="f_fee" value="${s.monthlyFee||""}" placeholder="e.g. 3000">
         <label class="chk" style="margin-top:6px" title="Highlighted case — not counted in the 'fee 100% by the 20th' staff KPI"><input type="checkbox" id="f_feeEnd" ${s.feeMonthEnd ? "checked" : ""}> 🟡 Pays at month end</label></div>
       <div class="field"><label>Class Teacher (overall)</label><select id="f_teacher"><option value="">— No teacher —</option>${teachers.map(t=>`<option value="${t.id}" ${s.teacherId===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select></div>
@@ -3132,9 +3133,16 @@ function openStudentForm(id, prefill){
 /* ---------- Subjects builder (student form) ---------- */
 let subjDraft = [];
 let grpOverride = "";
-const teacherOpts = (sel) => `<option value="">— No teacher —</option>` +
-  DB.employees.filter(e=>e.category==="Teacher")
-    .map(t=>`<option value="${t.id}" ${sel===t.id?"selected":""}>${esc(t.name)}</option>`).join("");
+/* v189: Mode of education — Onsite / Online one-to-one / Online batch (st.mode "Online" + st.onlineType "one" | "batch") */
+const STU_MODES = [["Onsite","Onsite"],["Online|one","🌐 Online — one to one"],["Online|batch","🌐 Online — batch"]];
+const stuModeVal = s => s && s.mode === "Online" ? "Online|" + (s.onlineType === "one" ? "one" : "batch") : "Onsite";
+const onlineTypeTxt = s => s && s.mode === "Online" ? (s.onlineType === "one" ? "🌐 Online 1:1" : "🌐 Online batch") : "";
+/* subject ka teacher: online bache ke liye sirf online teachers (Teaching: Online / Onsite + Online), onsite ke liye onsite teachers */
+const teacherOpts = (sel) => { const on = $("f_mode") && String($("f_mode").value).startsWith("Online");
+  const L = DB.employees.filter(e=>e.category==="Teacher" && e.status !== "Left" && (on ? teachMode(e) !== "Onsite" : teachMode(e) !== "Online"));
+  const cur = sel && !L.some(t=>t.id===sel) ? empById(sel) : null;
+  return `<option value="">— No teacher —</option>` + (cur ? `<option value="${cur.id}" selected>${esc(cur.name)} (${on ? "not an online teacher" : "online only"})</option>` : "")
+    + L.sort((a,b)=>a.name.localeCompare(b.name)).map(t=>`<option value="${t.id}" ${sel===t.id?"selected":""}>${esc(t.name)}${on && teachMode(t) === "Both" ? " · onsite + online" : ""}</option>`).join(""); };
 
 /* Shift / class badalne par subject list, fee mode aur group line refresh */
 function seedInto(list, cls){
@@ -3305,7 +3313,7 @@ function saveStudent(id){
     course:$("f_course").value, shift:$("f_shift").value,
     course2: $("f_shift").value === "Evening" && $("f_course2") && $("f_course2").value !== $("f_course").value ? $("f_course2").value : "",
     monthlyFee:$("f_fee").value||0, feeMonthEnd: !!($("f_feeEnd") && $("f_feeEnd").checked), teacherId:$("f_teacher").value,
-    subjects: subjDraft.map(x=>({...x})), groupOverride: grpOverride, mode:$("f_mode").value,
+    subjects: subjDraft.map(x=>({...x})), groupOverride: grpOverride, mode:String($("f_mode").value).split("|")[0], onlineType:String($("f_mode").value).split("|")[1] || "",
     status: !id && pendingInq ? "Trial" : $("f_status").value, photo:photoTemp
   };
   if(data.shift==="Evening"){
@@ -9179,6 +9187,45 @@ function installApp(){
     ${SERVER ? "" : `<div class="note" style="margin-top:10px">This file is opened directly in the browser — the app can only be installed from the online (Render) link.</div>`}
     <div class="modal-foot"><button class="btn-red" onclick="closeModal()">OK</button></div>`);
 }
+/* v188: ONLINE bachon ka timetable teacher khud rakhta hai — har online class + subject (jis bache ke subject par ye teacher laga ho) ke din aur waqt.
+   Teacher ke apne record mein shift "Online" assignments (server sirf yehi leta hai). Parents / student app mein online bache ko sirf yehi timetable dikhta hai. */
+function myOnlineSubjects(){
+  const out = [];
+  /* v189: batch — class + subject ka aik timetable; one-to-one — har bache ka apna */
+  DB.students.filter(st=>isOnline(st) && st.status !== "Left").forEach(st=>(st.subjects||[]).forEach(x=>{ if(x.teacherId !== MY_TID) return;
+    const one = st.onlineType === "one";
+    classesOf(st).forEach(c=>{ let o = out.find(o=>o.course===c && keyify(o.subject)===keyify(x.name) && (one ? o.stu === st.id : !o.stu));
+      if(!o){ o = {course:c, subject:x.name, n:0, ...(one ? {stu:st.id, name:st.name} : {})}; out.push(o); } o.n++; }); }));
+  return out.sort((a,b)=>a.course.localeCompare(b.course) || a.subject.localeCompare(b.subject) || String(a.name||"").localeCompare(String(b.name||"")));
+}
+function openOnlineTT(){
+  const L = myOnlineSubjects(), me = empById(MY_TID) || {}, A = (me.assignments||[]).filter(a=>a.shift==="Online"), D = [1,2,3,4,5,6,0];
+  if(!L.length){ toast("No online students have you as their subject teacher"); return; }
+  openModal(`<h3>🌐 My online timetable</h3>
+    <p class="sub" style="margin-bottom:10px">Tick the days and set the time for each online class. Your online students (and their parents) see it in the app; it also shows in your classes and timings.</p>
+    ${L.map((o,i)=>{ const a = A.find(x=>x.course===o.course && keyify(x.subject||"")===keyify(o.subject) && (x.stu||"") === (o.stu||"")) || {}, sl = d => (a.slots && a.slots[d]) || ((a.dayList||[]).includes(d) ? {from:a.from, to:a.to} : null);
+      return `<div class="panel" style="margin:8px 0;padding:10px 12px" data-ot="${i}"><b>🌐 ${esc(o.course)} · ${esc(o.subject)}</b> <span class="sub">${o.stu ? `one to one — <b>${esc(o.name||"")}</b>` : `batch · ${o.n} student${o.n>1?"s":""}`}</span>
+        <div class="tbl-wrap" style="margin-top:6px"><table><tbody>${D.map(d=>{ const x = sl(d); return `<tr><td style="width:90px"><label class="chk" style="margin:0"><input type="checkbox" class="ot-on" data-d="${d}" ${x ? "checked" : ""}> ${WEEK[d]}</label></td>
+          <td><input type="time" class="ot-f" data-d="${d}" value="${esc((x||{}).from||"")}" style="width:auto"> – <input type="time" class="ot-t" data-d="${d}" value="${esc((x||{}).to||"")}" style="width:auto"></td></tr>`; }).join("")}</tbody></table></div></div>`; }).join("")}
+    <div class="modal-foot"><button class="btn-line" onclick="closeModal()">Cancel</button><button class="btn-red" onclick="saveOnlineTT()">Save timetable</button></div>`, true);
+  window._otL = L;
+}
+function saveOnlineTT(){
+  const L = window._otL || [], me = empById(MY_TID); if(!me) return;
+  const out = [];
+  for(const box of document.querySelectorAll("#modalBox [data-ot]")){
+    const o = L[+box.dataset.ot], slots = {};
+    for(const cb of box.querySelectorAll(".ot-on")){ if(!cb.checked) continue; const d = +cb.dataset.d, f = box.querySelector(`.ot-f[data-d="${d}"]`).value, t = box.querySelector(`.ot-t[data-d="${d}"]`).value;
+      if(!f){ toast(`${o.course} ${o.subject}: enter the start time for ${WEEK[d]}`); return; }
+      if(t && t <= f){ toast(`${o.course} ${o.subject} · ${WEEK[d]}: end time must be after the start`); return; }
+      slots[d] = {from:f, to:t}; }
+    const dl = Object.keys(slots).map(Number).sort((a,b)=>((a+6)%7)-((b+6)%7)); if(!dl.length) continue;
+    const V = Object.values(slots), same = V.every(x=>x.from === V[0].from && x.to === V[0].to);
+    out.push({course:o.course, shift:"Online", subject:o.subject, ...(o.stu ? {stu:o.stu, stuName:o.name||""} : {}), dayList:dl, days:daysLabel(dl), ...(same ? {from:V[0].from, to:V[0].to} : {from:V.map(x=>x.from).sort()[0], to:V.map(x=>x.to||"").sort().pop(), slots})});
+  }
+  me.assignments = (me.assignments||[]).filter(a=>a.shift !== "Online").concat(out);
+  save(); closeModal(); renderMyDash(); toast(`✓ Online timetable saved — ${out.length} class${out.length===1?"":"es"}`);
+}
 /* ================= v41: TEACHER DASHBOARD =================
    Teacher ke login mein: aaj ki classes, poora timetable (Employees → assignment ka waqt), us ke students,
    us ki apni staff attendance (sirf dekhne ke liye — server teacher ki taraf se attendance kabhi nahi leta)
@@ -9278,14 +9325,14 @@ function renderMyDash(){
   /* Evening class jis ka subject maloom nahi — poori class ginti mein (admin subject set kare) */
   const wholeCls = keys.filter(k=>subjWise(...k.split("|")) && !subjOf(k));
   const today0 = new Date().getDay();
-  const asg = (me.assignments||[]).filter(a=>teachShifts(me).includes(a.shift)).sort((a,b)=>((slotOf(a,today0)||a).from||"99").localeCompare((slotOf(b,today0)||b).from||"99") || a.course.localeCompare(b.course));
+  const asg = (me.assignments||[]).filter(a=>teachShifts(me).includes(a.shift) || a.shift === "Online").sort((a,b)=>((slotOf(a,today0)||a).from||"99").localeCompare((slotOf(b,today0)||b).from||"99") || a.course.localeCompare(b.course));
   const today = new Date().getDay(), nowT = new Date().toTimeString().slice(0,5);
   const forAsg = a => stus.filter(st=>inSC(st, a.shift, a.course)
     && (!subjWise(a.shift, a.course) || (a.subject ? (st.subjects||[]).some(x=>x.teacherId===MY_TID || (a.shift === "Morning" || !x.teacherId) && subjLike(x.name, a.subject))
       || (a.shift === "Morning" && !(st.subjects||[]).length && st.hasSubj !== true) : teachesStu(st, a.shift+"|"+a.course, subjOf))));
   /* v131: Skill Development group bhi ek period (Morning) */
   const myGrps = skGroups().filter(g=>g.tid===MY_TID), asgV = asg.concat(myGrps.map(skAsg));
-  const forAsgV = a => a.skill ? skStudents(skG(a.skill) || {}) : forAsg(a);
+  const forAsgV = a => a.skill ? skStudents(skG(a.skill) || {}) : a.stu ? [stuById(a.stu)].filter(Boolean) : a.shift === "Online" ? forAsg(a).filter(st=>st.onlineType !== "one") : forAsg(a);   // v189: 1:1 / batch
   const todays = asgV.filter(a=>(a.from || a.dayList) && asgDays(a).includes(today)).map(a=>({...a, ...(slotOf(a, today) || {})}));
   const skPend = myGrps.map(g=>({g, d:skPending(g)})).filter(x=>x.d.length);
   /* attendance (sirf parhne ke liye) */
@@ -9324,9 +9371,10 @@ function renderMyDash(){
   $("mdToday").innerHTML = (todays.length ? `<b>Today:</b> ${todays.map(a=>`${fmtT(a.from)}–${fmtT(a.to)} ${esc(a.course)}${a.subject ? " (" + esc(a.subject) + ")" : ""}`).join(" · ")}` : "No class times set for today.")
     + skPend.map(x=>`<div class="late-alert warn" style="margin-top:8px">📝 <div><b>Skill Development class update pending</b> — Group ${esc(x.g.code||"")} · ${esc(x.g.name||"")}: ${x.d.map(fmtD).join(", ")}.
       <a href="#" onclick="window._sk=Object.assign(window._sk||{},{tab:'cls',g:'${x.g.id}',m:'${todayStr().slice(0,7)}'});document.querySelector('#nav button[data-page=skilldev]').click();return false">Write the update →</a></div></div>`).join("");
+  { const ol = myOnlineSubjects(); if($("mdOnlineBtn")) $("mdOnlineBtn").style.display = ol.length ? "" : "none"; }   // v188
   $("mdTT").innerHTML = asgV.length ? `<div class="tbl-wrap"><table><thead><tr><th>Class</th><th>Shift</th><th>Subject</th><th>Days</th><th>Time</th><th style="text-align:right">Students</th></tr></thead><tbody>
     ${asgV.map(a=>{ const ts = slotOf(a, today), now = ts && ts.from && nowT >= ts.from && nowT < (ts.to || "24:00");
-      return `<tr${now ? ' style="background:#e8f7f0"' : ""}><td><b>${esc(a.course)}</b></td><td>${esc(a.shift)}</td><td>${esc(a.subject || "—")}</td><td>${esc(a.dayList ? daysLabel(a.dayList) : a.from ? a.days || "Mon–Fri" : "—")}</td>
+      return `<tr${now ? ' style="background:#e8f7f0"' : ""}><td><b>${esc(a.course)}</b></td><td>${esc(a.shift)}</td><td>${esc(a.subject || "—")}${a.stu ? `<br><span class="sub">1:1 — ${esc(a.stuName || (stuById(a.stu)||{}).name || "")}</span>` : ""}</td><td>${esc(a.dayList ? daysLabel(a.dayList) : a.from ? a.days || "Mon–Fri" : "—")}</td>
         <td>${a.from ? `${esc(asgTimeText(a))}${now ? ` <span class="badge b-paid">Now</span>` : ""}` : `<span class="sub">time not set</span>`}</td><td style="text-align:right">${forAsgV(a).length}</td></tr>`; }).join("")}
     </tbody></table></div>` : `<div class="note">No class is assigned to you yet — the admin will set your class, subject and time via Employees → your name → Edit.</div>`;
   $("mdAttM").textContent = fmtM(m);
@@ -9352,7 +9400,7 @@ function renderMyDash(){
     .map(recs=>({st:recs[0], recs})).sort((a,b)=>a.st.course.localeCompare(b.st.course) || a.st.name.localeCompare(b.st.name));
   const subjTxt = st => (st.subjects||[]).map(x=>myS.has(keyify(x.name)) || x.teacherId===MY_TID ? `<b style="color:var(--ink)">${esc(x.name)}</b>` : esc(x.name)).join(", ");
   $("mdStu").innerHTML = L.length ? L.map(({st, recs},i)=>`<tr><td>${i+1}</td><td>${[...new Set(recs.map(r=>r.regNo).filter(Boolean))].map(esc).join(" / ")}</td><td><b>${esc(st.name)}</b></td>
-    <td>${recs.map(r=>esc(classesOf(r).join(" + "))).join("<br>")}</td><td>${recs.map(r=>isOnline(r) ? `<span class="badge b-paid">🌐 Online</span>` : esc(r.shift)).join("<br>")}</td>
+    <td>${recs.map(r=>esc(classesOf(r).join(" + "))).join("<br>")}</td><td>${recs.map(r=>isOnline(r) ? `<span class="badge b-paid">${onlineTypeTxt(r)}</span>` : esc(r.shift)).join("<br>")}</td>
     <td class="sub">${recs.map(r=>subjTxt(r) || "—").join("<br>")}</td></tr>`).join("")
     : `<tr><td colspan="6" class="empty">No students</td></tr>`;
 }
@@ -11645,7 +11693,7 @@ function openEmpForm(id){
     <div id="asgBox" style="display:${(e.category||"Admin")==="Teacher"?"block":"none"}">
       <div class="note">Assign classes to the teacher — also enter the subject and <b>class time</b>: the teacher sees their timetable on their login dashboard.</div>
       <div class="toolbar">
-        <div class="field"><label>Shift</label><select id="m_as" onchange="syncClassSel('m_as','m_ac')"><option>Morning</option><option>Evening</option></select></div>
+        <div class="field"><label>Shift</label><select id="m_as" onchange="syncClassSel('m_as','m_ac')"><option>Morning</option><option>Evening</option><option>Online</option></select></div>
         <div class="field" style="flex:1;min-width:130px"><label>Class</label><select id="m_ac">${courseOptions(undefined,"Morning")}</select></div>
         <div class="field" style="flex:1;min-width:130px"><label>Subject (recommended)</label><input id="m_asub" list="m_asubList" placeholder="e.g. Physics"><datalist id="m_asubList">${[...new Set(DB.subjects.map(x=>x.name))].sort().map(n=>`<option value="${esc(n)}">`).join("")}</datalist></div>
         <div class="field" style="min-width:250px"><label>Days (tap to pick)</label><div class="daypick" id="m_adays">${WEEK_ORDER.map(d=>`<button type="button" data-d="${d}" onclick="this.classList.toggle('on');drawSlots()">${WEEK[d]}</button>`).join("")}</div>

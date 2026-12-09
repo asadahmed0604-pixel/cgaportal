@@ -335,14 +335,14 @@ function teacherView(d, tid) {
   return {
     /* v60: Morning class ke sab bache khud (class se); Evening mein sirf apne subject wale (client wahi hisaab lagata hai) */
     students: students.map((st) => ({
-      id: st.id, name: st.name, regNo: st.regNo, course: st.course, course2: st.course2, shift: st.shift, status: st.status, mode: st.mode,
+      id: st.id, name: st.name, regNo: st.regNo, course: st.course, course2: st.course2, shift: st.shift, status: st.status, mode: st.mode, onlineType: st.onlineType || "",
       statusSince: st.statusSince, doj: st.doj, joinMonth: st.joinMonth, roster: st.roster, group: st.group,
       subjects: mine(st).map((x) => ({ name: x.name, teacherId: x.teacherId || "" })),
       hasSubj: (st.subjects || []).length > 0 })),      // v84: bache ke subjects maloom hain (teacher ko sirf apne wale bheje jate hain)
     /* v46: apni KPI checklist aur class audits — live KPI ke liye (sirf parhne ko) */
     kpis: (d.kpis || []).filter((k) => k.teacherId === tid),
     employees: (d.employees || []).filter((e) => e.id === tid).map((e) => e.id === tid      // v70: sirf apna record
-      ? { id: e.id, name: e.name, category: e.category, shift: e.shift, teach: e.teach, assignments: (e.assignments || []).filter((a) => teachShifts(e).includes(a.shift)), online: !!e.online, schedule: e.schedule || {},
+      ? { id: e.id, name: e.name, category: e.category, shift: e.shift, teach: e.teach, assignments: (e.assignments || []).filter((a) => teachShifts(e).includes(a.shift) || (a.shift === "Online" && cls.has("Online|" + a.course))), online: !!e.online, schedule: e.schedule || {},
           /* v60: har class mein teacher ke subjects (null = subject maloom nahi, poori class) */
           scope: Object.fromEntries([...cls].map((k) => { const x = subjOf(k); return [k, x ? [...x] : null]; })) }
       : { id: e.id, name: e.name, category: e.category, shift: e.shift, online: !!e.online }),
@@ -492,6 +492,18 @@ function teacherMerge(data, tid) {
   /* v170: teacher apne audit par sirf "parh liya" (seenByTeacher) likh sakta hai — baqi audit server wala hi */
   const seenA = new Map(arr(data.audits).filter((x) => x.teacherId === tid && /^\d{4}-\d{2}-\d{2}$/.test(String(x.seenByTeacher || ""))).map((x) => [x.id, x.seenByTeacher]));
   const audits = arr(cur.audits).map((x) => (x.teacherId === tid && !x.seenByTeacher && seenA.has(x.id) ? { ...x, seenByTeacher: seenA.get(x.id) } : x));
+  /* v188: teacher apni ONLINE classes ka timetable khud rakhta hai — sirf apne record ki "Online" assignments (jin online classes mein us ke bache hain) */
+  { const me0 = (cur.employees || []).find((e) => e.id === tid), nw = arr(data.employees).find((e) => e.id === tid) || (Array.isArray(data.employees) ? data.employees.find((e) => e && e.id === tid) : null);
+    if (me0 && nw && Array.isArray(nw.assignments)) {
+      const okT = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t || "")), clean = [];
+      nw.assignments.forEach((a) => { if (!a || a.shift !== "Online" || !cls.has("Online|" + a.course) || clean.length >= 40) return;
+        const dl = (Array.isArray(a.dayList) ? a.dayList : []).map(Number).filter((d) => d >= 0 && d <= 6);
+        const slots = {}; if (a.slots && typeof a.slots === "object") Object.entries(a.slots).forEach(([d, sl]) => { if (dl.includes(+d) && sl && okT(sl.from)) slots[d] = { from: sl.from, to: okT(sl.to) ? sl.to : "" }; });
+        if (!dl.length || !okT(a.from)) return;
+        const one = a.stu && (cur.students || []).find((st) => st.id === a.stu && isOnlineSt(st) && (st.subjects || []).some((x) => x.teacherId === tid));   // v189: one-to-one bacha
+        if (a.stu && !one) return;
+        clean.push({ course: a.course, shift: "Online", ...(a.subject ? { subject: String(a.subject).slice(0, 60) } : {}), ...(one ? { stu: one.id, stuName: String(one.name || "").slice(0, 60) } : {}), dayList: dl, days: String(a.days || "").slice(0, 40), from: a.from, to: okT(a.to) ? a.to : "", ...(Object.keys(slots).length ? { slots } : {}) }); });
+      me0.assignments = (me0.assignments || []).filter((a) => a.shift !== "Online").concat(clean); } }
   return Object.assign(cur, { tests, exams, classAtt, homework, ptms, stuNotes, skillDev, skillGroups, concerns, syllabus, audits });
 }
 /* Admin ke save mein chhupaye hue hisse server wale hi rehte hain */
@@ -903,10 +915,13 @@ const childView = (st) => ({ id: st.id, name: st.name, course: st.course, shift:
 /* v171: bache ki class ka timetable (Employees → Assign) — parents app. Ek waqt par kai subjects (Chemistry / Business) ho to sirf jo bacha leta hai */
 const TT_DAY_SET = { "Mon–Fri": [1, 2, 3, 4, 5], "Mon–Sat": [1, 2, 3, 4, 5, 6], "Mon, Wed, Fri": [1, 3, 5], "Tue, Thu, Sat": [2, 4, 6], "Sat–Sun": [6, 0], "Daily": [0, 1, 2, 3, 4, 5, 6] };
 function timetableFor(d, st) {
-  const sh = st.shift, cls = stuClasses(st), days = {};
+  const sh = isOnlineSt(st) ? "Online" : st.shift, cls = stuClasses(st), days = {};          // v188: online bacha — sirf online classes ka timetable
+  const myT = new Set((st.subjects || []).map((x) => x.teacherId).filter(Boolean));
   const subjOk = (name) => { const L = (st.subjects || []).map((x) => keyOf(x.name)).filter(Boolean), k = keyOf(name); return !L.length || !k || L.some((x) => x === k || x.includes(k) || k.includes(x)); };
   (d.employees || []).forEach((e) => (e.assignments || []).forEach((a) => {
     if (!a || a.shift !== sh || !cls.includes(a.course)) return;
+    if (sh === "Online" && myT.size && !myT.has(e.id)) return;                                // us ke apne subject teachers
+    if (sh === "Online" && (a.stu ? a.stu !== st.id : st.onlineType === "one")) return;      // v189: one-to-one ka apna, batch ka class wala
     const dl = Array.isArray(a.dayList) && a.dayList.length ? a.dayList : TT_DAY_SET[a.days] || TT_DAY_SET["Mon–Fri"];
     dl.forEach((wd) => { const sl = a.slots && a.slots[wd] ? a.slots[wd] : a.from ? { from: a.from, to: a.to || "" } : null; if (!sl || !sl.from) return;
       (days[wd] = days[wd] || []).push({ from: sl.from, to: sl.to || "", subject: a.subject || "", teacher: String(e.name || "").split(" ")[0], course: a.course }); });
