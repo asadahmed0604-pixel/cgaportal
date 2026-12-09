@@ -679,7 +679,7 @@ label.chk input{width:auto}
   <div class="toolbar">
     <div class="field" style="flex:1;min-width:200px"><label>Search</label><input id="stuSearch" placeholder="Name / Reg No / Phone" oninput="renderStudents()"></div>
     <div class="field"><label>Class</label><select id="stuFCourse" onchange="renderStudents()"><option value="">All Classes</option></select></div>
-    <div class="field"><label>Shift</label><select id="stuFShift" onchange="renderStudents()"><option value="">All Shifts</option><option>Morning</option><option>Evening</option></select></div>
+    <div class="field"><label>Shift</label><select id="stuFShift" onchange="renderStudents()"><option value="">All Shifts</option><option>Morning</option><option>Evening</option><option value="Online">🌐 Online</option></select></div>
     <div class="field"><label>Month (blank = all)</label><input type="month" id="stuFMonth" onchange="renderStudents()"></div>
     <div class="field"><label>Status</label><select id="stuFStatus" onchange="renderStudents()"><option value="">All</option><option>Active</option><option>Trial</option><option>Graduate</option><option>Left</option><option>Freeze</option></select></div>
   </div>
@@ -1500,7 +1500,7 @@ const classesOf = s => !s ? [] : [s.course, s.shift === "Evening" ? s.course2 : 
 const inClass = (s, c) => classesOf(s).includes(c);
 /* v155: online bache (Mode of education = Online) — un ki alag class "Online|<class>", subject-wise teacher ke paas.
    Onsite class ki lists (tests, homework, class attendance) mein online bacha nahi aata — exam papers ke siwa (keepOnline). */
-const isOnline = s => !!s && s.mode === "Online";
+const isOnline = s => !!s && (s.mode === "Online" || s.shift === "Online");   // v190: shift "Online" (Morning / Evening se alag)
 const inSC = (st, sh, c, keepOnline) => !!st && inClass(st, c) && (sh === "Online" ? isOnline(st) : st.shift === sh && (!!keepOnline || !isOnline(st)));
 const onlineClasses = () => [...new Set(DB.students.filter(s=>isOnline(s) && s.status !== "Left").flatMap(classesOf))].sort((a,b)=>COURSES.indexOf(a) - COURSES.indexOf(b));
 const shiftTxt = sh => sh === "Online" ? "🌐 Online" : sh;
@@ -1553,7 +1553,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v189 · 9 Dec 2026";
+const BUILD = "v190 · 9 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -1675,7 +1675,7 @@ function joinFee(s, m, amt){
 }
 function studentFee(s){
   if(!s) return 0;
-  if(s.shift==="Evening"){ const t = subjectsTotal(s); if(t) return t; }
+  if(s.shift==="Evening" || s.shift==="Online"){ const t = subjectsTotal(s); if(t) return t; }
   return +s.monthlyFee||0;
 }
 
@@ -3043,7 +3043,7 @@ function renderStudents(){
       <td><b>${i+1}</b></td>
       <td>${avatarHTML(s)}</td>
       <td><b>${esc(s.regNo)}</b></td>
-      <td>${esc(s.name)}${s.mode==="Online" ? ` <span class="badge b-paid">${onlineTypeTxt(s)}</span>` : ""}${s.feeMonthEnd ? ` <span class="badge b-freeze fee-only" title="Pays at month end — not counted in the 'fee 100% by the 20th' KPI">🟡 month-end</span>` : ""}${(t=>t ? ` <span class="badge b-freeze" title="Also studies in the ${t.shift} shift — ${esc(t.course)}">🌗 + ${t.shift} ${esc(t.course)}</span>` : "")(twinOf(s))}</td>
+      <td>${esc(s.name)}${isOnline(s) ? ` <span class="badge b-paid">${onlineTypeTxt(s)}</span>` : ""}${s.feeMonthEnd ? ` <span class="badge b-freeze fee-only" title="Pays at month end — not counted in the 'fee 100% by the 20th' KPI">🟡 month-end</span>` : ""}${(t=>t ? ` <span class="badge b-freeze" title="Also studies in the ${t.shift} shift — ${esc(t.course)}">🌗 + ${t.shift} ${esc(t.course)}</span>` : "")(twinOf(s))}</td>
       <td>${esc(s.fatherName)}</td>
       <td>${esc(classLabelOf(s))}</td>
       <td>${esc(s.shift)}</td>
@@ -3082,14 +3082,15 @@ function openStudentForm(id, prefill){
       <div class="field"><label>Education / Qualification</label><input id="f_edu" value="${esc(s.education||"")}" placeholder="e.g. Matric / Inter / BA / BSc"></div>
       <div class="field"><label>Previous School / College / University</label><input id="f_prev" value="${esc(s.prevInst||"")}" placeholder="e.g. Govt. High School Lahore"></div>
       <div class="field"><label>Date of Join *</label><input type="date" id="f_doj" value="${s.id ? (s.doj||"") : wmDate()}"></div>
-      <div class="field"><label>Shift *</label><select id="f_shift" onchange="syncClassSel('f_shift','f_course');course2Sync();subjModeSync();bothSync()">
-        <option value="Morning" ${s.shift==="Morning"?"selected":""}>Morning — School System</option>
-        <option value="Evening" ${s.shift==="Evening"?"selected":""}>Evening — Academy</option></select></div>
+      <div class="field"><label>Shift *</label><select id="f_shift" onchange="syncClassSel('f_shift','f_course');course2Sync();subjModeSync();bothSync();drawSubjs();$('f_subjTeacher').innerHTML=teacherOpts('')">
+        <option value="Morning" ${s.shift==="Morning" && !isOnline(s)?"selected":""}>Morning — School System</option>
+        <option value="Evening" ${s.shift==="Evening" && !isOnline(s)?"selected":""}>Evening — Academy</option>
+        <option value="Online|one" ${stuModeVal(s)==="Online|one"?"selected":""}>🌐 Online — one to one</option>
+        <option value="Online|batch" ${stuModeVal(s)==="Online|batch"?"selected":""}>🌐 Online — batch</option></select></div>
       <div class="field"><label>Class *</label><select id="f_course" onchange="course2Sync();subjModeSync()">${courseOptions(s.course, s.shift||"Morning")}</select></div>
       <div class="field" id="f_c2Wrap" style="display:${(s.shift||"Morning")==="Evening"?"block":"none"}"><label>2nd class (Evening — optional)</label><select id="f_course2" onchange="subjModeSync()" data-cur="${esc(s.course2||"")}"></select></div>
       ${s.id ? "" : `<div class="field fee-only"><label>Registration fee (Rs) — only on the ${fmtM(wm())} challan</label><input type="number" id="f_reg" placeholder="e.g. 5000"></div>`}
-      <div class="field"><label>Mode of education</label><select id="f_mode" onchange="drawSubjs();$('f_subjTeacher').innerHTML=teacherOpts('')">${STU_MODES.map(([v,l])=>`<option value="${v}" ${stuModeVal(s)===v?"selected":""}>${l}</option>`).join("")}</select>
-        <div class="sub">Online students get an online teacher (Employees → Teaching: Online or Onsite + Online).</div></div>
+      <div class="field"><div class="sub" style="margin-top:22px">🌐 Online students (Shift → Online) are kept apart from Morning and Evening and get an online teacher (Employees → Teaching: Online or Onsite + Online).</div></div>
       <div class="field fee-only" id="f_feeWrap"><label id="f_feeLbl">Monthly Fee (Rs)</label><input type="number" id="f_fee" value="${s.monthlyFee||""}" placeholder="e.g. 3000">
         <label class="chk" style="margin-top:6px" title="Highlighted case — not counted in the 'fee 100% by the 20th' staff KPI"><input type="checkbox" id="f_feeEnd" ${s.feeMonthEnd ? "checked" : ""}> 🟡 Pays at month end</label></div>
       <div class="field"><label>Class Teacher (overall)</label><select id="f_teacher"><option value="">— No teacher —</option>${teachers.map(t=>`<option value="${t.id}" ${s.teacherId===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select></div>
@@ -3135,10 +3136,12 @@ let subjDraft = [];
 let grpOverride = "";
 /* v189: Mode of education — Onsite / Online one-to-one / Online batch (st.mode "Online" + st.onlineType "one" | "batch") */
 const STU_MODES = [["Onsite","Onsite"],["Online|one","🌐 Online — one to one"],["Online|batch","🌐 Online — batch"]];
-const stuModeVal = s => s && s.mode === "Online" ? "Online|" + (s.onlineType === "one" ? "one" : "batch") : "Onsite";
-const onlineTypeTxt = s => s && s.mode === "Online" ? (s.onlineType === "one" ? "🌐 Online 1:1" : "🌐 Online batch") : "";
+const stuModeVal = s => isOnline(s) ? "Online|" + (s.onlineType === "one" ? "one" : "batch") : "Onsite";
+const onlineTypeTxt = s => isOnline(s) ? (s.onlineType === "one" ? "🌐 Online 1:1" : "🌐 Online batch") : "";
+const fShiftOnline = () => String(($("f_shift")||{}).value||"").startsWith("Online");
+const fSubjFee = () => $("f_shift").value === "Evening" || fShiftOnline();       // subject-wise fee (Evening + Online)
 /* subject ka teacher: online bache ke liye sirf online teachers (Teaching: Online / Onsite + Online), onsite ke liye onsite teachers */
-const teacherOpts = (sel) => { const on = $("f_mode") && String($("f_mode").value).startsWith("Online");
+const teacherOpts = (sel) => { const on = fShiftOnline();
   const L = DB.employees.filter(e=>e.category==="Teacher" && e.status !== "Left" && (on ? teachMode(e) !== "Onsite" : teachMode(e) !== "Online"));
   const cur = sel && !L.some(t=>t.id===sel) ? empById(sel) : null;
   return `<option value="">— No teacher —</option>` + (cur ? `<option value="${cur.id}" selected>${esc(cur.name)} (${on ? "not an online teacher" : "online only"})</option>` : "")
@@ -3163,8 +3166,8 @@ function course2Sync(){
 function subjModeSync(initial){
   if(!$("f_subj")) return;
   const shift = $("f_shift").value, cls = $("f_course").value, lvl = levelOfClass(cls);
-  const evening = shift==="Evening";
-  const c2 = evening && $("f_course2") ? $("f_course2").value : "";
+  const evening = fSubjFee();
+  const c2 = shift === "Evening" && $("f_course2") ? $("f_course2").value : "";
   const offered = c2 ? [...subjectsForClass(cls), ...subjectsForClass(c2).filter(x=>!subjectsForClass(cls).some(y=>y.name===x.name))] : subjectsForClass(cls);
 
   if(!initial){
@@ -3200,7 +3203,7 @@ function addSubj(){
   /* v46: aik subject kai dafa — e.g. "Chemistry AS" aur "Chemistry A2" alag alag */
   const name = part && !new RegExp("\\b" + part + "$", "i").test(sel.value) ? `${sel.value} ${part}` : sel.value;
   if(subjDraft.some(x=>x.name===name)){ toast(`"${name}" is already added — choose another part (AS / A2 / P1…)`); return; }
-  const evening = $("f_shift").value==="Evening", cls = $("f_course").value;
+  const evening = fSubjFee(), cls = $("f_course").value;
   const lim = electiveLimitFor(cls);
   if(!evening && lim && subjKind(name, cls)!=="Compulsory"){
     const have = subjDraft.filter(d=>subjKind(d.name, cls)!=="Compulsory").length;
@@ -3216,7 +3219,7 @@ function delSubj(i){ subjDraft.splice(i,1); drawSubjs(); }
 function setSubjFee(i,v){ subjDraft[i].fee = +v||0; subjTotalSync(); }
 function setSubjTeacher(i,v){ subjDraft[i].teacherId = v; }
 function subjTotalSync(){
-  const evening = $("f_shift").value==="Evening";
+  const evening = fSubjFee();
   const tot = subjDraft.reduce((a,x)=>a+(+x.fee||0),0);
   if($("subjTotal")) $("subjTotal").textContent = money(tot);
   /* Fee field sirf tab lock hota hai jab subjects par fees lagi hon — warna
@@ -3228,7 +3231,7 @@ function subjTotalSync(){
 }
 function drawSubjs(){
   const box = $("subjBox"); if(!box) return;
-  const evening = $("f_shift").value==="Evening", cls = $("f_course").value;
+  const evening = fSubjFee(), cls = $("f_course").value;
   const lim = electiveLimitFor(cls);
   const isComp = d => !evening && subjKind(d.name, cls)==="Compulsory";
   const nComp = subjDraft.filter(isComp).length, nElec = subjDraft.length - nComp;
@@ -3310,13 +3313,13 @@ function saveStudent(id){
     phone:$("f_phone").value.trim(), fatherPhone:$("f_fphone").value.trim(), motherPhone:$("f_mphone").value.trim(),
     address:$("f_addr").value.trim(), dob:$("f_dob").value||"", doj:$("f_doj").value||(id? "" : wmDate()),
     education:$("f_edu").value.trim(), prevInst:$("f_prev").value.trim(),
-    course:$("f_course").value, shift:$("f_shift").value,
+    course:$("f_course").value, shift:fShiftOnline() ? "Online" : $("f_shift").value,
     course2: $("f_shift").value === "Evening" && $("f_course2") && $("f_course2").value !== $("f_course").value ? $("f_course2").value : "",
     monthlyFee:$("f_fee").value||0, feeMonthEnd: !!($("f_feeEnd") && $("f_feeEnd").checked), teacherId:$("f_teacher").value,
-    subjects: subjDraft.map(x=>({...x})), groupOverride: grpOverride, mode:String($("f_mode").value).split("|")[0], onlineType:String($("f_mode").value).split("|")[1] || "",
+    subjects: subjDraft.map(x=>({...x})), groupOverride: grpOverride, mode: fShiftOnline() ? "Online" : "Onsite", onlineType: fShiftOnline() ? $("f_shift").value.split("|")[1] : "",
     status: !id && pendingInq ? "Trial" : $("f_status").value, photo:photoTemp
   };
-  if(data.shift==="Evening"){
+  if(data.shift==="Evening" || data.shift==="Online"){
     const t = data.subjects.reduce((a,x)=>a+(+x.fee||0),0);
     if(t) data.monthlyFee = t;      // sirf tab overwrite karein jab subjects par fees hon
   }
@@ -4339,7 +4342,7 @@ function delOwnTask(id){ DB.staffTasks = (DB.staffTasks||[]).filter(t=>!(t.id===
 function renderStaffKpi(){
   try{ staffKpiCarry(); staffFeeKpiSync(); }catch(e){}
   if(!$("skMonth").value) $("skMonth").value = wm();
-  fpLoad($("skMonth").value, "skFeeProc", ["Morning","Evening"]); staffFeeProcSync();
+  fpLoad($("skMonth").value, "skFeeProc", ["Morning","Evening","Online"]); staffFeeProcSync();
   const m = $("skMonth").value, L = staffPeople();
   $("skList").innerHTML = L.length ? L.map(e=>{
     const k = kpiOf(e.id, m), pct = staffKpiPct(k), T = tasksOf(e.id).sort(taskSort), open = T.filter(t=>t.status!=="done"), late = open.filter(taskLate);
@@ -4609,7 +4612,8 @@ const fpPromise = (f, t0) => { const p = f && f.promise; if(!p || !p.date) retur
 function fpScore(m, S, shifts){
   const P = (DB.feeProc||{})[m] || {}, fu = P.fu || {}, chk = P.chk || {}, t0 = todayStr(), out = {};
   const items = {chk:[0,0], r7:[0,0], r10:[0,0], adm:[0,0], rep:[0,0]};
-  shifts.forEach(sh=>{ const o = (S && S[sh]) || {unpaid:[], r7:[], r10:[], adm:[]}, c = chk[sh] || {};
+  shifts.forEach(sh=>{ if(sh === "Online" && !(S && S.Online)) return;            // v190: online challans na hon to us ka hisaab nahi
+    const o = (S && S[sh]) || {unpaid:[], r7:[], r10:[], adm:[]}, c = chk[sh] || {};
     items.chk[0] += (c.gen && c.gen.v ? 1 : 0) + (c.sent && c.sent.v ? 1 : 0); items.chk[1] += 2;
     const unp = new Set(o.unpaid.map(r=>r.sid));                         // baad mein fee de di → us ka reminder ab zaroori nahi
     o.r7.forEach(sid=>{ const f = fu[sid] || {}; items.r7[1]++; if(!unp.has(sid) || (f.wa7 && f.call && f.call.res)) items.r7[0]++; });
@@ -4691,7 +4695,7 @@ function fpHTML(m, S, shifts){
           <td>${f.wa10 ? chip(f.wa10, "✓ Notice sent") : fpPromise(f, t0) && fpPromise(f, t0).live ? `<span class="sub">not needed — pay-by date given</span>` : ph && u && can ? `<a class="btn-red btn-sm" target="_blank" rel="noopener" href="${waLink(ph)}?text=${encodeURIComponent(fpMsg(10, sid, u, m))}" onclick="fpMark('${m}','${sid}','wa10')">📲 Final notice</a>` : can ? `<button class="btn-line btn-sm" onclick="fpMark('${m}','${sid}','wa10')">✓ Mark sent</button>` : "—"}</td>
           <td style="min-width:200px">${u ? fpPromCell(m, sid, f, can, "t_") : ""}${(()=>{ const pr = fpPromise(f, t0); return pr && pr.due && !pr.followed && can ? `<div style="margin-top:4px"><select id="fpc_t_${sid}" style="width:auto;padding:4px 6px"><option value="">📞 Call result…</option>${FP_CALL.map(x=>`<option>${esc(x)}</option>`).join("")}</select><input id="fpn_t_${sid}" placeholder="Update" style="width:120px;padding:4px 6px"><button class="btn-line btn-sm" onclick="fpCall('${m}','${sid}','t_')">Save</button></div>` : f.call && pr && pr.followed ? `<div class="sub">📞 ${esc(f.call.res)}${f.call.note ? " — " + esc(f.call.note) : ""}</div>` : ""; })()}</td></tr>`; };
       const me = o.unpaid.filter(r=>r.monthEnd);
-      return `<div style="margin-top:14px;padding-top:10px;border-top:2px solid var(--line)"><h4 style="margin:0 0 6px">${sh === "Morning" ? "🌅" : "🌆"} ${sh} — ${o.unpaid.length} challan${o.unpaid.length===1?"":"s"} unpaid now${me.length ? ` <span class="sub">(🟡 ${me.length} pay at month-end)</span>` : ""}</h4>
+      return `<div style="margin-top:14px;padding-top:10px;border-top:2px solid var(--line)"><h4 style="margin:0 0 6px">${sh === "Morning" ? "🌅" : sh === "Online" ? "🌐" : "🌆"} ${sh} — ${o.unpaid.length} challan${o.unpaid.length===1?"":"s"} unpaid now${me.length ? ` <span class="sub">(🟡 ${me.length} pay at month-end)</span>` : ""}</h4>
         ${ck("gen", "Fee challans generated for " + fmtM(m))}${ck("sent", "Challans sent to all parents (WhatsApp / parents' app)")}
         ${(()=>{ const r = (P.rep||{})[sh], late = r && r.v && String(r.at||"").slice(0,10) >= fpDay(m,20), over = !(r && r.v) && t0 >= fpDay(m,20);
           return `<div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)"><span style="font-size:1.2rem">${r && r.v ? (late ? "🟠" : "✅") : over ? "❌" : "⬜"}</span>
@@ -4773,7 +4777,7 @@ async function staffFeeProcSync(){
   const D = await fpFetch(cm); if(!D) return;
   let ch = 0;
   DB.staffKpis.filter(k=>k.month === cm).forEach(k=>{ const e = empById(k.sid); if(!e || !STAFF_ACCESS[e.access]) return;
-    k.items = k.items || []; const sc = fpScore(cm, D.stats, e.scope ? [e.scope] : ["Morning","Evening"]);
+    k.items = k.items || []; const sc = fpScore(cm, D.stats, e.scope ? [e.scope] : ["Morning","Evening","Online"]);
     FP_ITEMS.forEach(([auto, title, target])=>{ let it = k.items.find(x=>x.auto===auto); if(!it){ it = {id:uid(), title, target, weight:10, score:"", note:"", auto}; k.items.push(it); ch++; }
       const p = sc[auto.slice(3)], score = p === null ? "" : Math.round(p/20), note = p === null ? "Auto — not due yet" : `Auto — ${p}% of the procedure followed`;
       if(it.score !== score || it.note !== note){ it.score = score; it.note = note; ch++; } }); });
@@ -4845,7 +4849,7 @@ function eveTestRecord(m){
 function sdExtras(){
   const m = wm(), sh = scopeShifts(), go = p => `document.querySelector('#nav button[data-page=${p}]')&&document.querySelector('#nav button[data-page=${p}]').click()`;
   $("sdFee").innerHTML = feeTrackHTML(m);
-  fpLoad(thisMonth(), "sdFeeProc", scopeShifts());
+  fpLoad(thisMonth(), "sdFeeProc", MY_SCOPE ? scopeShifts() : ["Morning","Evening","Online"]);   // v190: online bache alag
   const coord = ROLE === "admin";
   let alerts = [];
   if(coord){
@@ -7933,7 +7937,7 @@ function mySubjMap(){                         // "Shift|Class" → [subjects] ya
 /* v94: Morning O Levels (O1, O2) mein bache apne apne subjects lete hain — teacher ko sirf apne subject wale bache.
    Baqi Morning classes (FT, AS, A2) mein poori class. */
 const O_MORNING = ["O1","O2"];
-const subjWise = (sh, c) => sh === "Evening" || (sh === "Morning" && O_MORNING.includes(c));
+const subjWise = (sh, c) => sh === "Evening" || sh === "Online" || (sh === "Morning" && O_MORNING.includes(c));
 function teachesStu(st, k, subjOf){           // k = "Shift|Class"
   const [sh, c] = k.split("|");
   if(!inSC(st, sh, c)) return false;
@@ -15432,6 +15436,9 @@ const modalOpen = () => $("modalOverlay").classList.contains("show");
 const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !!a.closest(".main, .modal"); };
 
 /* v93: guzri hui marks deadlines → KPI (admin / executive ke browser se; har 10 minute aur shuru mein) */
+/* v190: purane online bache (Mode = Online, shift Morning / Evening) — shift "Online" (Morning / Evening se alag); pehli shift yaad */
+if(ROLE === "exec") setTimeout(()=>{ try{ let n = 0; DB.students.forEach(st=>{ if(st.mode === "Online" && st.shift !== "Online"){ st.prevShift = st.shift; st.shift = "Online"; if(!st.onlineType) st.onlineType = "batch"; delete st.course2; n++; } });
+  if(n){ save(); toast(`🌐 ${n} online student${n>1?"s":""} moved to the Online shift`); } }catch(e){} }, 3000);
 if(ROLE === "exec") setTimeout(()=>{ try{ staffKpiCarry(); staffFeeKpiSync(); staffFeeProcSync(); }catch(e){} }, 6000);
 if(ROLE === "exec"){ setTimeout(audNowTick, 8000); AUDN.timer = setInterval(audNowTick, 60e3); }   // v167: audit-now alerts   // v120: staff fee KPIs khud score
 if(!IS_TEACHER) { setTimeout(()=>{ try{ kpiDeadlineSync(); }catch(e){} }, 5000); setInterval(()=>{ try{ kpiDeadlineSync(); }catch(e){} }, 10*60e3); }
