@@ -1293,3 +1293,13 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - they use the **Online** timetable the teacher set: batch slots for batch students, the student's own slots for one-to-one;
   - they no longer use the Morning / Evening class's timetable.
 - If an online subject has a teacher but the timetable is not set yet, the subject still shows **with the teacher's name** and "Time not set yet".
+
+## v192 — Mark past classes in one go
+- Class Attendance has a new **📅 Mark past classes** button, for the class + subject chosen on the page. It works for Morning, Evening and 🌐 Online.
+- Steps:
+  1. Choose one student (or all students in the list) and Present / Late / Absent / Leave.
+  2. Choose the start and end date and tick the class days (e.g. Mon, Thu, Fri, Sat, Sun).
+  3. Every matching date is listed. Untick the days the class was not held; the count updates.
+  4. **Save** writes or updates a class-attendance record for each date.
+- On a day already marked, other students keep their marks; only this student's mark is set.
+- Teachers can use it for their own classes. The teacher is taken from the student's subject teacher.
