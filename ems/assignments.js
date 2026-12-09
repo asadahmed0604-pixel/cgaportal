@@ -104,7 +104,7 @@ module.exports = function setup(ctx) {
   /* Morning: class ke sab bache. Evening: usi class ke wo bache jin ke subjects mein ye subject ho
      (bache ke subject par koi aur teacher laga ho to wo us teacher ka hai). */
   function eligible(db, shift, course, subject, tid) {
-    if (shift === "Online") return (db.students || []).filter((st) => st.mode === "Online" && classesOf(st).includes(course) && st.status !== "Left" && st.status !== "Freeze"   // v155: online class
+    if (shift === "Online") return (db.students || []).filter((st) => (st.mode === "Online" || st.shift === "Online") && classesOf(st).includes(course) && st.status !== "Left" && st.status !== "Freeze"   // v155: online class
       && (!subject || (st.subjects || []).some((x) => (!x.teacherId || !tid || x.teacherId === tid) && subjLike(x.name, subject))));
     return (db.students || []).filter((st) => st.shift === shift && classesOf(st).includes(course) && st.status !== "Left" && st.status !== "Freeze" && st.mode !== "Online"
       && ((shift === "Morning" && !["O1", "O2"].includes(course)) || !subject       // v94: Morning O1 / O2 bhi subject-wise
@@ -556,7 +556,7 @@ module.exports = function setup(ctx) {
   /* v62: Evening ke bache ka apna login — Reg No + 6 digit PIN (Parents page → Student logins). Morning wale parent ke login se. */
   const regKey = (r) => String(r || "").trim().toLowerCase().replace(/\s+/g, "");
   const stuAccess = (db, sid) => (db.studentAccess || []).find((a) => a.studentId === sid && a.active !== false && a.hash);
-  const eveStudent = (db, sid) => (db.students || []).find((st) => st.id === sid && st.shift === "Evening" && st.status !== "Left") || null;
+  const eveStudent = (db, sid) => (db.students || []).find((st) => st.id === sid && (st.shift === "Evening" || st.shift === "Online" || st.mode === "Online") && st.status !== "Left") || null;
   function familyOf(req) {
     const m = /(?:^|;\s*)ems_st=([^;]+)/.exec(req.headers.cookie || "");
     const [key, exp, tag, sig] = String(m ? m[1] : "").split(".");
@@ -586,7 +586,7 @@ module.exports = function setup(ctx) {
       if (body.regNo !== undefined) {                                   // Evening student
         const reg = regKey(body.regNo), db = dbNow() || {};
         if (blocked("st:" + ip) || (reg && blocked("str:" + reg))) return sendJson(res, 429, { error: "Too many wrong attempts — try again in 15 minutes." });
-        const st = reg && (db.students || []).find((x) => x.shift === "Evening" && x.status !== "Left" && regKey(x.regNo) === reg && stuAccess(db, x.id));
+        const st = reg && (db.students || []).find((x) => (x.shift === "Evening" || x.shift === "Online" || x.mode === "Online") && x.status !== "Left" && regKey(x.regNo) === reg && stuAccess(db, x.id));
         const acc = st && stuAccess(db, st.id);
         if (!acc || !pinOk(acc, String(body.pin || "").trim())) {
           failed("st:" + ip); if (reg) failed("str:" + reg);

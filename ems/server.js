@@ -225,7 +225,7 @@ function redacted(role, tid) {
 const O_MORNING = ["O1", "O2"];            // v94: Morning O Levels — subject-wise jaise Evening
 const stuClasses = (st) => [st.course, st.shift === "Evening" ? st.course2 : ""].filter(Boolean);
 /* v155: online bacha (mode Online) "Online|class" mein bhi — server ki taraf ijazat khuli rakhi (onsite bhi), list client tay karta hai */
-const isOnlineSt = (st) => !!st && st.mode === "Online";
+const isOnlineSt = (st) => !!st && (st.mode === "Online" || st.shift === "Online");   // v190
 const stuIn = (st, sh, c) => (sh === "Online" ? isOnlineSt(st) : st.shift === sh) && stuClasses(st).includes(c);
 const stuKeyShift = (st) => (isOnlineSt(st) ? "Online" : st.shift);
 /* v79: teacher sirf apni shift ki classes — Evening teacher ko Morning ki class kabhi nahi (chahe kisi Morning bache ke subject par
@@ -952,7 +952,7 @@ function examsFor(d, kids) {
 /* v169: is ghar ke bachon ke liye chalu notices (shift / class ke hisaab se), naye pehle */
 function noticesFor(d, kids, key) {
   const t0 = pktToday();
-  const fits = (n, st) => (!n.shift || n.shift === "All" || n.shift === st.shift || (n.shift === "Online" && st.mode === "Online"))
+  const fits = (n, st) => (!n.shift || n.shift === "All" || n.shift === st.shift || (n.shift === "Online" && isOnlineSt(st)))
     && (!(n.classes || []).length || stuClasses(st).some((c) => n.classes.includes(c)));
   const L = (d.notices || []).filter((n) => n && n.title && (!n.from || n.from <= t0) && (!n.to || n.to >= t0) && kids.some((k) => fits(n, k)))
     .sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 30)

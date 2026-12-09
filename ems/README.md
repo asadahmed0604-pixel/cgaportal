@@ -1270,3 +1270,20 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - The teacher sets one timetable per **batch** (class + subject).
   - For a **one-to-one** student, the teacher sets that student's own timetable (`stu` on the assignment; the server checks the student is online and taught by that teacher).
   - In the app, a one-to-one student sees only their own slots, and a batch student sees only the batch slots.
+
+## v190 — Online is its own shift
+- Student profile → **Shift** has four options:
+  - Morning — School System
+  - Evening — Academy
+  - **🌐 Online — one to one**
+  - **🌐 Online — batch**
+- The separate "Mode of education" box is gone. Online students are saved with `shift: "Online"`, `mode: "Online"` and `onlineType` (one / batch).
+- They are kept **apart from Morning and Evening**: not in Morning / Evening attendance, class lists or onsite tests. They live in the 🌐 Online class (class attendance, tests, homework, assignments, online timetable).
+- Fees are subject-wise like Evening (the subject fees add up to the monthly fee).
+- The students list has a 🌐 Online shift filter.
+- The fee procedure (Executive, and staff with no shift scope) shows a separate 🌐 Online part when online challans exist.
+- **Existing online students** (Mode = Online in Morning / Evening) move to the Online shift automatically the first time the Executive opens the app:
+  - the old shift is kept as `prevShift`;
+  - the type defaults to batch;
+  - the Evening second class is removed.
+- The online student can also use the student portal (/student), not only Evening students.
