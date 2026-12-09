@@ -26,9 +26,10 @@ function attCount(att, sid, dates) {
 /* Bache ki classes: Employees → Assign (shift + class + subject + din/waqt) aur student ke subject par laga teacher */
 function classesFor(db, st) {
   const emps = db.employees || [], cls = classesOf(st), mine = (st.subjects || []).filter((x) => x && x.name);
-  const out = [];
+  const out = [], online = st.mode === "Online" || st.shift === "Online", sh = online ? "Online" : st.shift;   // v191: online bacha — online timetable
   emps.forEach((e) => (e.assignments || []).forEach((a) => {
-    if (a.shift !== st.shift || !cls.includes(a.course)) return;
+    if (a.shift !== sh || !cls.includes(a.course)) return;
+    if (online && (a.stu ? a.stu !== st.id : st.onlineType === "one")) return;            // 1:1 ka apna, batch ka class wala
     if (a.subject && mine.length && !mine.some((x) => subjLike(x.name, a.subject))) return;
     /* bina subject wali class: bache ke subjects maloom hon to sirf tab dikhayen jab is teacher ka koi subject is bache par laga ho */
     let subject = a.subject || "";
@@ -42,6 +43,9 @@ function classesFor(db, st) {
     if (same) { times.forEach((t) => { if (!same.times.some((x) => x.d === t.d && x.from === t.from)) same.times.push(t); }); same.times.sort((x, y) => ((x.d + 6) % 7) - ((y.d + 6) % 7) || x.from.localeCompare(y.from)); return; }
     out.push({ subject, course: a.course, teacher: e.name || "", teacherId: e.id, times });
   }));
+  /* v191: online bacha — subject ka teacher laga ho magar timetable abhi set nahi: teacher ka naam phir bhi (waqt baad mein) */
+  if (online) mine.forEach((x) => { if (!x.teacherId || out.some((c) => c.teacherId === x.teacherId && subjLike(c.subject, x.name))) return;
+    const e = emps.find((y) => y.id === x.teacherId); if (e) out.push({ subject: x.name, course: cls[0] || st.course, teacher: e.name || "", teacherId: e.id, times: [] }); });
   /* v75: sirf Employees → Assign wali classes / subjects — bina assignment ke subject (teacher / waqt maloom nahi) nahi dikhaye jate */
   return out.map(({ teacherId, ...c }) => c)
     .sort((a, b) => (a.times.length ? 0 : 1) - (b.times.length ? 0 : 1) || a.subject.localeCompare(b.subject) || a.course.localeCompare(b.course));

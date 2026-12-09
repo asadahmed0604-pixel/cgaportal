@@ -1287,3 +1287,9 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - the type defaults to batch;
   - the Evening second class is removed.
 - The online student can also use the student portal (/student), not only Evening students.
+
+## v191 — Online students: teacher and timetable in "My Report"
+- Parents' / student app → **My Report → 🗓 My classes & teachers** and **Today's classes** now work for online students:
+  - they use the **Online** timetable the teacher set: batch slots for batch students, the student's own slots for one-to-one;
+  - they no longer use the Morning / Evening class's timetable.
+- If an online subject has a teacher but the timetable is not set yet, the subject still shows **with the teacher's name** and "Time not set yet".
