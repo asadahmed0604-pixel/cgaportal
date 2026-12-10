@@ -1326,3 +1326,20 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - papers with no teacher are listed separately.
 - A **📅 Datesheet & syllabus** button opens the full datesheet.
 - The dashboard's 🔔 reminders list how many teachers are still to enter their syllabus.
+
+## v196 — Student type (school-going / private) and cancelled classes
+- **Student type at admission**: the student form has **Student type**, either 🏫 School-going or 📝 Private candidate.
+  - It is required for a new admission.
+  - It shows in the profile and as a "📝 Private" badge in the students list.
+  - Saved as `st.candidate` ("School" / "Private").
+- **Cancelled classes**: when the office marks a class **Cancelled** in Classes Taken (that day + class + subject + teacher), on that day:
+  - the teacher's Class Attendance shows "❌ Class cancelled — no attendance needed" with no marking buttons, and saving is blocked;
+  - the Skill Development "class update pending" reminder skips the cancelled day;
+  - the class-attendance KPI already leaves out cancelled classes.
+- Public holidays show the same "no attendance" note.
+
+## v197 — Syllabus trackers follow the teacher's assigned subjects
+- A teacher's syllabus trackers (and the KPI row "Syllabus tracker updated") come from Employees → Assign. When those assignments name subjects, an Evening student's subject counts for that teacher **only if it is one of those subjects**.
+  - Example: a Physics teacher set by mistake as the teacher of a student's Economics no longer gets an Economics tracker.
+- A teacher whose assignments name no subject still gets trackers from their students' subjects.
+- In the office view, a missing tracker that comes from students' subjects shows which students it comes from, e.g. "A2 Economics (subject teacher of 3 students: …)". Fix the data by setting the right teacher on those students' subject.

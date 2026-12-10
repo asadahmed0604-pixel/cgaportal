@@ -1554,7 +1554,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v195 · 10 Dec 2026";
+const BUILD = "v197 · 10 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -3044,7 +3044,7 @@ function renderStudents(){
       <td><b>${i+1}</b></td>
       <td>${avatarHTML(s)}</td>
       <td><b>${esc(s.regNo)}</b></td>
-      <td>${esc(s.name)}${isOnline(s) ? ` <span class="badge b-paid">${onlineTypeTxt(s)}</span>` : ""}${s.feeMonthEnd ? ` <span class="badge b-freeze fee-only" title="Pays at month end — not counted in the 'fee 100% by the 20th' KPI">🟡 month-end</span>` : ""}${(t=>t ? ` <span class="badge b-freeze" title="Also studies in the ${t.shift} shift — ${esc(t.course)}">🌗 + ${t.shift} ${esc(t.course)}</span>` : "")(twinOf(s))}</td>
+      <td>${esc(s.name)}${isOnline(s) ? ` <span class="badge b-paid">${onlineTypeTxt(s)}</span>` : ""}${s.candidate === "Private" ? ` <span class="badge b-trial" title="Private candidate">📝 Private</span>` : ""}${s.feeMonthEnd ? ` <span class="badge b-freeze fee-only" title="Pays at month end — not counted in the 'fee 100% by the 20th' KPI">🟡 month-end</span>` : ""}${(t=>t ? ` <span class="badge b-freeze" title="Also studies in the ${t.shift} shift — ${esc(t.course)}">🌗 + ${t.shift} ${esc(t.course)}</span>` : "")(twinOf(s))}</td>
       <td>${esc(s.fatherName)}</td>
       <td>${esc(classLabelOf(s))}</td>
       <td>${esc(s.shift)}</td>
@@ -3081,6 +3081,7 @@ function openStudentForm(id, prefill){
       <div class="field"><label>Mother Phone</label><input id="f_mphone" value="${esc(s.motherPhone||"")}"></div>
       <div class="field"><label>Date of Birth</label><input type="date" id="f_dob" value="${s.dob||""}"></div>
       <div class="field"><label>Education / Qualification</label><input id="f_edu" value="${esc(s.education||"")}" placeholder="e.g. Matric / Inter / BA / BSc"></div>
+      <div class="field"><label>Student type *</label><select id="f_cand">${[["","— choose —"],["School","🏫 School-going"],["Private","📝 Private candidate"]].map(([v,l])=>`<option value="${v}" ${(s.candidate||"")===v?"selected":""}>${l}</option>`).join("")}</select></div>
       <div class="field"><label>Previous School / College / University</label><input id="f_prev" value="${esc(s.prevInst||"")}" placeholder="e.g. Govt. High School Lahore"></div>
       <div class="field"><label>Date of Join *</label><input type="date" id="f_doj" value="${s.id ? (s.doj||"") : wmDate()}"></div>
       <div class="field"><label>Shift *</label><select id="f_shift" onchange="syncClassSel('f_shift','f_course');course2Sync();subjModeSync();bothSync();drawSubjs();$('f_subjTeacher').innerHTML=teacherOpts('')">
@@ -3306,6 +3307,7 @@ function twinUnlink(id){
 function saveStudent(id){
   const name=$("f_name").value.trim(), father=$("f_father").value.trim();
   if(!name||!father){ toast("Student name and father name are required"); return; }
+  if(!id && $("f_cand") && !$("f_cand").value){ toast("Choose the student type — school-going or private candidate"); return; }   // v196
   const both = $("f_both") && $("f_both").checked;
   if(both && !$("f_bothCourse").value){ toast("Choose the class in the other shift"); return; }
   const data = {
@@ -3313,7 +3315,7 @@ function saveStudent(id){
     cnic:$("f_cnic").value.trim(), fatherCnic:$("f_fcnic").value.trim(),
     phone:$("f_phone").value.trim(), fatherPhone:$("f_fphone").value.trim(), motherPhone:$("f_mphone").value.trim(),
     address:$("f_addr").value.trim(), dob:$("f_dob").value||"", doj:$("f_doj").value||(id? "" : wmDate()),
-    education:$("f_edu").value.trim(), prevInst:$("f_prev").value.trim(),
+    education:$("f_edu").value.trim(), prevInst:$("f_prev").value.trim(), candidate: $("f_cand") ? $("f_cand").value : "",
     course:$("f_course").value, shift:fShiftOnline() ? "Online" : $("f_shift").value,
     course2: $("f_shift").value === "Evening" && $("f_course2") && $("f_course2").value !== $("f_course").value ? $("f_course2").value : "",
     monthlyFee:$("f_fee").value||0, feeMonthEnd: !!($("f_feeEnd") && $("f_feeEnd").checked), teacherId:$("f_teacher").value,
@@ -3470,6 +3472,7 @@ function openProfile(id){
         <h2 style="margin-bottom:2px">${esc(s.name)}</h2>
         <div class="sub" style="margin-bottom:10px"><b>${esc(s.regNo)}</b> · <span class="badge b-${s.status.toLowerCase()}">${s.status}</span></div>
         <div class="kv">
+          <span class="k">Student type</span><span>${s.candidate === "Private" ? "📝 Private candidate" : s.candidate === "School" ? "🏫 School-going" : "—"}</span>
           <span class="k">Father Name</span><span>${esc(s.fatherName)}</span>
           <span class="k">B-Form / CNIC</span><span>${esc(s.cnic||"—")}</span>
           <span class="k">Father CNIC</span><span>${esc(s.fatherCnic||"—")}</span>
@@ -9302,7 +9305,7 @@ function syKpiRows(tid, m){
   const set = L.filter(x=>{ const t = (x.targets||{})[m]; return t && (String(t.text||"").trim() || (t.files||[]).length); });
   const nm = x => `${x.course} ${x.subject}`;
   const upd = ["📚 Syllabus tracker updated", n ? Math.round(set.length*100/n) : null,
-    n ? `${fmtM(m)} target set in ${set.length} / ${n} tracker${n>1?"s":""}${L.length > set.length ? ` · not set: ${L.filter(x=>!set.includes(x)).map(nm).join(", ")}` : ""}${missing.length ? ` · no tracker yet: ${missing.map(nm).join(", ")}` : ""}` : "No class + subject to track"];
+    n ? `${fmtM(m)} target set in ${set.length} / ${n} tracker${n>1?"s":""}${L.length > set.length ? ` · not set: ${L.filter(x=>!set.includes(x)).map(nm).join(", ")}` : ""}${missing.length ? ` · no tracker yet: ${missing.map(x=>nm(x) + (x.src === "stu" && !IS_TEACHER ? ` (subject teacher of ${x.who.length} student${x.who.length>1?"s":""}: ${x.who.slice(0,3).join(", ")}${x.who.length>3?"…":""})` : "")).join(", ")}` : ""}` : "No class + subject to track"];
   const ot = L.map(x=>({x, k:syStats(x, m)})).filter(o=>o.k.onTrack !== null);
   const cov = ["📈 Syllabus coverage", ot.length ? Math.round(avgOf(ot.map(o=>o.k.onTrack))) : null,
     ot.length ? `Topics planned till ${fmtM(m)} covered: ${ot.map(o=>`${nm(o.x)} ${o.k.onTrack}%`).join(" · ")}` : L.length ? "No topics planned till this month yet" : "—"];
@@ -10042,6 +10045,13 @@ function loadClassAtt(){
   const main = DB.attendance[date] || {};
   caDraft = {id:rid, shift:csh, course:c, subject:subj, marks:{}};
   stus.forEach(st=>{ caDraft.marks[st.id] = rec && rec.marks ? (rec.marks[st.id] || null) : null; });
+  const cancelled = c && clCancelled(date, csh, c, subj, tid);
+  if(cancelled && !rec){ caDraft = null;
+    $("caWarn").innerHTML = `<div class="note" style="border-left-color:var(--danger);background:#FDECEA">❌ <b>Class cancelled</b> — the office marked ${esc(c)}${subj ? " · " + esc(subj) : ""} on ${fmtD(date)} as cancelled. No attendance is needed for this class.</div>`;
+    $("caRows").innerHTML = `<tr><td colspan="4" class="empty">Class cancelled — no attendance</td></tr>`; renderCaLog(); if(!IS_TEACHER) renderBunks(); return; }
+  if(holidayOn(date, csh) && !rec){ caDraft = null;
+    $("caWarn").innerHTML = `<div class="note" style="border-left-color:#2E86AB">${fmtD(date)} is a public holiday — no class attendance.</div>`;
+    $("caRows").innerHTML = `<tr><td colspan="4" class="empty">Public holiday</td></tr>`; renderCaLog(); if(!IS_TEACHER) renderBunks(); return; }
   $("caWarn").innerHTML = !c ? `<div class="note">${IS_TEACHER ? "No class is assigned to you — ask the admin (Employees → Edit → Assign)." : "Choose a class."}</div>`
     : rec ? `<div class="note">This attendance is already saved — ${esc(teacherName(rec.teacherId))}${rec.online ? " · 🟢 Online" : ""} · ${String(rec.savedAt||"").slice(0,16).replace("T"," ")}. You can change it and save again.</div>`
     : isWeekend(date) ? `<div class="note">${fmtD(date)} is a weekend. If a class was held, mark attendance.</div>` : "";
@@ -10092,6 +10102,11 @@ function saveCaBulk(){
     ids.forEach(x=>{ r.marks[x] = st; }); n++; });
   save(); closeModal(); loadClassAtt(); toast(`✓ ${n} class${n>1?"es":""} marked ${ATT_LABEL[st]}${sid ? " for " + ((stuById(sid)||{}).name||"") : ` for ${ids.length} students`}`);
 }
+/* v196: office ne Classes Taken mein ye class (din + class + subject + teacher) "Cancelled" ki — us din teacher se attendance / update nahi */
+function clCancelled(date, shift, course, subject, tid){
+  const day = (DB.classLog||{})[date] || {}, pre = `${shift}|${course}|`, sk = syKey(subject||"");
+  return Object.entries(day).some(([k, r])=>r && r.s === "C" && k.startsWith(pre) && (!tid || k.endsWith("|" + tid)) && (!subject || syKey(k.slice(pre.length).split("|")[0]) === sk || subjLike(k.slice(pre.length).split("|")[0], subject)));
+}
 function caClassChanged(){ $("caSubject").innerHTML = ""; if(!IS_TEACHER) $("caTeacher").value = ""; loadClassAtt(); }
 function caTeacherChanged(){ $("caOnline").checked = !!(empById($("caTeacher").value)||{}).online; }
 function caMark(sid, k){
@@ -10101,7 +10116,7 @@ function caMark(sid, k){
 }
 function caMarkAll(k){ if(!caDraft) return; Object.keys(caDraft.marks).forEach(sid=>caMark(sid, k)); }
 function saveClassAtt(){
-  if(!caDraft || !caDraft.course){ toast("Choose a class"); return; }
+  if(!caDraft || !caDraft.course){ toast($("caWarn") && /cancelled|holiday/i.test($("caWarn").textContent) ? "No attendance for this day — the class was cancelled / holiday" : "Choose a class"); return; }
   const tid = IS_TEACHER ? MY_TID : $("caTeacher").value;
   if(!tid){ toast("Choose a teacher"); return; }
   const marks = {}; let n = 0;
@@ -10328,11 +10343,19 @@ function syMine(){
 }
 /* v163: Morning AUR Evening — class + subject: Employees → Assign se, aur Evening mein bache ke subject par laga teacher bhi */
 function syChoices(){
-  const out = [], add = (sh, c, sub, tid) => { sub = String(sub||"").trim(); if(!["Morning","Evening"].includes(sh) || !sub || !tid || SY_SKIP.test(sub)) return;
-    if(!out.some(w=>w.tid===tid && sySame(w, {shift:sh, course:c, subject:sub}))) out.push({shift:sh, course:c, subject:sub, tid}); };     // v186: double period / milta julta naam — aik
-  DB.employees.forEach(e=>{ if(IS_TEACHER && e.id !== MY_TID) return; (e.assignments||[]).forEach(a=>add(a.shift, a.course, a.subject, e.id)); });
+  const out = [], add = (sh, c, sub, tid, src, who) => { sub = String(sub||"").trim(); if(!["Morning","Evening"].includes(sh) || !sub || !tid || SY_SKIP.test(sub)) return;
+    let w = out.find(w=>w.tid===tid && sySame(w, {shift:sh, course:c, subject:sub}));
+    if(!w){ w = {shift:sh, course:c, subject:sub, tid, src, who:[]}; out.push(w); }     // v186: double period / milta julta naam — aik
+    if(src === "asg") w.src = "asg"; if(who && !w.who.includes(who)) w.who.push(who); };
+  /* v197: teacher ke subjects = Employees → Assign mein likhe subjects. Agar likhe hain to bachon ke subject-teacher se sirf wahi subjects
+     (kisi bache ke "Economics" par ghalti se physics teacher laga ho to us ka tracker nahi). Assign mein subject hi na ho to bachon wale sab. */
+  const asgSubj = {};
+  DB.employees.forEach(e=>{ if(IS_TEACHER && e.id !== MY_TID) return; (e.assignments||[]).forEach(a=>{ add(a.shift, a.course, a.subject, e.id, "asg");
+    if(String(a.subject||"").trim() && !SY_SKIP.test(a.subject)) (asgSubj[e.id] = asgSubj[e.id] || new Set()).add(syKey(a.subject)); }); });
   DB.students.forEach(st=>{ if(st.shift !== "Evening" || st.status === "Left") return;
-    (st.subjects||[]).forEach(x=>{ if(x.teacherId && (!IS_TEACHER || x.teacherId === MY_TID)) classesOf(st).forEach(c=>add("Evening", c, x.name, x.teacherId)); }); });
+    (st.subjects||[]).forEach(x=>{ if(!x.teacherId || (IS_TEACHER && x.teacherId !== MY_TID)) return;
+      const S = asgSubj[x.teacherId]; if(S && S.size && !S.has(syKey(x.name))) return;
+      classesOf(st).forEach(c=>add("Evening", c, x.name, x.teacherId, "stu", st.name)); }); });
   return out.sort((a,b)=>(a.shift === b.shift ? 0 : a.shift === "Morning" ? -1 : 1) || classSort(a.course, b.course) || a.subject.localeCompare(b.subject));
 }
 const syShiftTxt = x => (x.shift || "Morning") === "Evening" ? "🌆 Evening" : "🌅 Morning";
@@ -10514,7 +10537,8 @@ function skDates(g, m){ const t = skSched(g), [y, mo] = m.split("-").map(Number)
 const skLesson = (g, d) => ((g && g.lessons) || []).find(x=>x.date===d) || null;
 /* pichli classes jin ka update abhi nahi likha (is mahine, aaj tak — aaj ki class khatam hone ke baad) */
 function skPending(g){ const t0 = todayStr(), now = new Date().toTimeString().slice(0,5), t = skSched(g);
-  return skDates(g, t0.slice(0,7)).filter(d=>(d < t0 || (d === t0 && now >= t.to)) && !skLesson(g, d)); }
+  const a = skAsg(g);
+  return skDates(g, t0.slice(0,7)).filter(d=>(d < t0 || (d === t0 && now >= t.to)) && !skLesson(g, d) && !clCancelled(d, "Morning", a.course, "Skill Development", g.tid)); }   // v196: cancelled class — update nahi
 /* report card ke liye: bache ke group(s) + us mahine ki progress */
 function skillBlocks(s, from, to){
   if(!s || s.shift !== "Morning") return null;
