@@ -1326,3 +1326,14 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - papers with no teacher are listed separately.
 - A **📅 Datesheet & syllabus** button opens the full datesheet.
 - The dashboard's 🔔 reminders list how many teachers are still to enter their syllabus.
+
+## v196 — Student type (school-going / private) and cancelled classes
+- **Student type at admission**: the student form has **Student type**, either 🏫 School-going or 📝 Private candidate.
+  - It is required for a new admission.
+  - It shows in the profile and as a "📝 Private" badge in the students list.
+  - Saved as `st.candidate` ("School" / "Private").
+- **Cancelled classes**: when the office marks a class **Cancelled** in Classes Taken (that day + class + subject + teacher), on that day:
+  - the teacher's Class Attendance shows "❌ Class cancelled — no attendance needed" with no marking buttons, and saving is blocked;
+  - the Skill Development "class update pending" reminder skips the cancelled day;
+  - the class-attendance KPI already leaves out cancelled classes.
+- Public holidays show the same "no attendance" note.
