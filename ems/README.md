@@ -1343,3 +1343,15 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - Example: a Physics teacher set by mistake as the teacher of a student's Economics no longer gets an Economics tracker.
 - A teacher whose assignments name no subject still gets trackers from their students' subjects.
 - In the office view, a missing tracker that comes from students' subjects shows which students it comes from, e.g. "A2 Economics (subject teacher of 3 students: …)". Fix the data by setting the right teacher on those students' subject.
+
+## v198 — Tomorrow's timetable on the teacher's phone at 10 PM
+- The teacher's dashboard has **🔔 Tomorrow's timetable at 10 PM → Turn on for this phone**. It asks permission and subscribes this phone with **Web Push**.
+- **Every night at 10 PM (Pakistan time)** the server sends a push to each teacher who has classes tomorrow (or a public holiday to announce). The notification lists the classes in time order, e.g. "8:00 AM O1 Maths · 4:00 PM AS Physics · 6:00 PM 🌐 O3 Mathematics (student)".
+  - Classes come from Employees → Assign: Morning, Evening and Online, including one-to-one slots. Public holidays are skipped.
+  - Tapping the notification opens the app.
+  - The buttons **Send me a test** and **Turn off** are also on the dashboard.
+- **iPhone**: the teacher link must be opened in Safari → Share → **Add to Home Screen**, then opened from the home screen before turning it on (iOS 16.4+). Android Chrome works directly.
+- How it works:
+  - The server makes its own VAPID keys once (`DATA_DIR/push-vapid.json`; never in the repo) and keeps subscriptions in `DATA_DIR/push-subs.json`.
+  - The push carries no data. The service worker fetches `/api/push/next` with the teacher's own login and shows it, so no third-party push library is used.
+  - Dead subscriptions (404 / 410) are removed. The send runs once a day, between 22:00 and 22:30.

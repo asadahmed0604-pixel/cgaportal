@@ -934,6 +934,7 @@ label.chk input{width:auto}
   <div id="mdDemo"></div>
   <div id="mdConcerns"></div>
   <div class="panel" style="margin-bottom:16px" id="mdClPanel"><h3>✅ Classes taken — <span id="mdClM"></span></h3><p class="sub" style="margin:4px 0 10px">Marked by the office for each of your scheduled classes.</p><div id="mdCl"></div></div>
+  <div class="panel" id="mdPush" style="margin-bottom:16px;display:none"></div>
   <div class="panel" style="margin-bottom:16px"><h3>📈 My live KPI — <span id="mdKpiM"></span></h3><p class="sub" style="margin:4px 0 10px">All from current data — tests, marks, remarks, homework, syllabus tracker, attendance, class audit and the coordinator's monthly checklist.</p><div id="mdKpi"></div></div>
   <div class="panel"><h3>⏰ My classes and timings</h3><button class="btn-red btn-sm" id="mdOnlineBtn" style="display:none;float:right;margin-top:-30px" onclick="openOnlineTT()">🌐 Set my online timetable</button><p class="sub" style="margin:4px 0 10px" id="mdToday"></p><div id="mdTT"></div></div>
   <div class="grid2" style="margin-top:16px">
@@ -1554,7 +1555,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v197 · 10 Dec 2026";
+const BUILD = "v198 · 10 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -9224,6 +9225,42 @@ function installApp(){
     ${SERVER ? "" : `<div class="note" style="margin-top:10px">This file is opened directly in the browser — the app can only be installed from the online (Render) link.</div>`}
     <div class="modal-foot"><button class="btn-red" onclick="closeModal()">OK</button></div>`);
 }
+/* v198: roz raat 10 baje phone par agle din ka timetable (web push) — teacher ek dafa "Turn on" kare */
+const b64uToU8 = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c=>c.charCodeAt(0)); };
+async function pushPanel(){
+  const box = $("mdPush"); if(!box || !IS_TEACHER || !SERVER) return;
+  const ok = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  let info = null; try{ const r = await fetch("/api/push/key", {credentials:"same-origin"}); if(r.ok) info = await r.json(); }catch(e){}
+  if(!info){ box.style.display = "none"; return; }
+  let mine = false; try{ const reg = ok ? await navigator.serviceWorker.ready : null, sub = reg ? await reg.pushManager.getSubscription() : null; mine = !!sub && info.on; }catch(e){}
+  box.style.display = "";
+  box.innerHTML = `<h3>🔔 Tomorrow's timetable at 10 PM</h3>
+    <p class="sub" style="margin:4px 0 8px">Every night at 10 PM your phone gets a notification with tomorrow's classes (days off and public holidays included).</p>
+    ${!ok ? `<div class="note">This browser cannot receive notifications. On iPhone: open the teacher link in Safari → Share → <b>Add to Home Screen</b>, open the app from the home screen, then turn this on.</div>`
+      : Notification.permission === "denied" ? `<div class="note">Notifications are blocked for this site — allow them in the browser / phone settings, then reload.</div>`
+      : mine ? `<span class="badge b-paid">✓ On for this phone</span> <button class="btn-line btn-sm" onclick="pushTest()">Send me a test</button> <button class="btn-line btn-sm" onclick="pushOff()">Turn off</button>`
+      : `<button class="btn-red" onclick="pushOn()">🔔 Turn on for this phone</button>`}`;
+}
+async function pushOn(){
+  try{
+    if(await Notification.requestPermission() !== "granted"){ toast("Notifications not allowed"); return pushPanel(); }
+    const reg = await navigator.serviceWorker.ready, info = await (await fetch("/api/push/key", {credentials:"same-origin"})).json();
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64uToU8(info.key)});
+    const r = await fetch("/api/push/sub", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({sub:sub.toJSON()})});
+    toast(r.ok ? "🔔 On — you'll get tomorrow's timetable every night at 10 PM" : "Could not turn on — try again");
+  }catch(e){ toast("Could not turn on notifications — " + (e.message || e)); }
+  pushPanel();
+}
+async function pushOff(){
+  try{ const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if(sub){ await fetch("/api/push/unsub", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({endpoint:sub.endpoint})}); await sub.unsubscribe(); }
+    toast("Turned off"); }catch(e){ toast("Could not turn off"); }
+  pushPanel();
+}
+async function pushTest(){
+  try{ const r = await (await fetch("/api/push/test", {method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:"{}"})).json();
+    toast(r.error ? r.error : r.sent ? "Test sent — check your notifications" : "Could not reach this phone — turn it off and on again"); }catch(e){ toast("Test failed"); }
+}
 /* v188: ONLINE bachon ka timetable teacher khud rakhta hai — har online class + subject (jis bache ke subject par ye teacher laga ho) ke din aur waqt.
    Teacher ke apne record mein shift "Online" assignments (server sirf yehi leta hai). Parents / student app mein online bache ko sirf yehi timetable dikhta hai. */
 function myOnlineSubjects(){
@@ -9409,6 +9446,7 @@ function renderMyDash(){
     + skPend.map(x=>`<div class="late-alert warn" style="margin-top:8px">📝 <div><b>Skill Development class update pending</b> — Group ${esc(x.g.code||"")} · ${esc(x.g.name||"")}: ${x.d.map(fmtD).join(", ")}.
       <a href="#" onclick="window._sk=Object.assign(window._sk||{},{tab:'cls',g:'${x.g.id}',m:'${todayStr().slice(0,7)}'});document.querySelector('#nav button[data-page=skilldev]').click();return false">Write the update →</a></div></div>`).join("");
   { const ol = myOnlineSubjects(); if($("mdOnlineBtn")) $("mdOnlineBtn").style.display = ol.length ? "" : "none"; }   // v188
+  if(!window._pushP){ window._pushP = 1; pushPanel(); }   // v198
   $("mdTT").innerHTML = asgV.length ? `<div class="tbl-wrap"><table><thead><tr><th>Class</th><th>Shift</th><th>Subject</th><th>Days</th><th>Time</th><th style="text-align:right">Students</th></tr></thead><tbody>
     ${asgV.map(a=>{ const ts = slotOf(a, today), now = ts && ts.from && nowT >= ts.from && nowT < (ts.to || "24:00");
       return `<tr${now ? ' style="background:#e8f7f0"' : ""}><td><b>${esc(a.course)}</b></td><td>${esc(a.shift)}</td><td>${esc(a.subject || "—")}${a.stu ? `<br><span class="sub">1:1 — ${esc(a.stuName || (stuById(a.stu)||{}).name || "")}</span>` : ""}</td><td>${esc(a.dayList ? daysLabel(a.dayList) : a.from ? a.days || "Mon–Fri" : "—")}</td>
