@@ -1318,3 +1318,11 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - The server no longer accepts Morning class attendance from a teacher.
 - The teacher KPI row is now **🧑‍🏫 Class attendance marked (Evening)**. It counts only Evening timetabled classes, so Morning classes no longer affect the KPI.
 - The office (Executive / Admin) can still see and mark all classes.
+
+## v195 — Coordinator sees who has entered the exam syllabus
+- Each coordinator's **🏠 My Dashboard** (their shift; e.g. the Morning coordinator gets Morning exams) gets a **📚 \<exam\> — syllabus by teacher** panel for every upcoming exam. It shows:
+  - how many papers have a syllabus and the due date (red once it has passed);
+  - for each teacher: entered / total, and the papers still missing (✅ / 🟠 / 🔴);
+  - papers with no teacher are listed separately.
+- A **📅 Datesheet & syllabus** button opens the full datesheet.
+- The dashboard's 🔔 reminders list how many teachers are still to enter their syllabus.
