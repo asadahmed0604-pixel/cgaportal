@@ -1554,7 +1554,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v193 · 9 Dec 2026";
+const BUILD = "v195 · 10 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -4847,6 +4847,27 @@ function coordChecks(sh){
     it(!live.length || !audC.length, "Class audits this month", `${aud.length} audit${aud.length===1?"":"s"} · ${live.length - audC.length} / ${live.length} classes audited${audC.length ? " — not yet: " + audC.slice(0,6).map(esc).join(", ") : ""}`, "audit"),
     it(!iq.length, "Inquiries followed up", iq.length ? `${iq.length} follow-up${iq.length>1?"s":""} due (${iq.filter(i=>i.nextFollow < t0).length} overdue)` : "No follow-ups due ✓", "inquiries", iq.some(i=>i.nextFollow < t0) ? "bad" : "warn")];
 }
+/* v195: coordinator — aane wale exams (is shift ke) ka syllabus: kis teacher ne daala, kis ka baqi (deadline guzri to laal) */
+function exSylStatus(sh){
+  const t0 = todayStr(), by = {};
+  DB.tests.filter(t=>t.examId && t.shift === sh).forEach(t=>{ (by[t.examId] = by[t.examId] || []).push(t); });
+  return Object.values(by).filter(L=>L.some(t=>String(t.date) >= t0)).map(L=>{
+    const due = L.map(t=>t.sylDue).find(Boolean) || "", T = {};
+    L.forEach(t=>{ const k = t.teacherId || ""; const o = T[k] = T[k] || {tid:k, name: k ? teacherName(k) : "No teacher on the paper", done:[], miss:[]}; (String(t.syllabus||"").trim() ? o.done : o.miss).push(t); });
+    const rows = Object.values(T).sort((a,b)=>(b.miss.length - a.miss.length) || a.name.localeCompare(b.name));
+    return {id:L[0].examId, name:[...new Set(L.map(t=>t.examName||t.name))].join(" / "), due, late: !!due && due < t0, n:L.length, done:L.filter(t=>String(t.syllabus||"").trim()).length, rows};
+  }).sort((a,b)=>String(a.due||"9").localeCompare(String(b.due||"9")));
+}
+function exSylPanel(sh, alerts){
+  const E = exSylStatus(sh); if(!E.length) return "";
+  E.forEach(x=>{ const m = x.rows.filter(r=>r.miss.length); if(m.length && alerts) alerts.push(`${sh}: ${x.name} syllabus — ${m.length} teacher${m.length>1?"s":""} still to enter (${x.n - x.done} paper${x.n - x.done>1?"s":""})${x.late ? " — deadline passed" : ""}`); });
+  return E.map(x=>`<div class="panel"><h3>📚 ${esc(x.name)} — syllabus by teacher</h3>
+    <p class="sub" style="margin:4px 0 8px"><b>${x.done} / ${x.n}</b> papers have a syllabus${x.due ? ` · due <b style="${x.late && x.done < x.n ? "color:var(--danger)" : ""}">${fmtD(x.due)}</b>${x.late && x.done < x.n ? " — deadline passed" : ""}` : ""}</p>
+    <div class="tbl-wrap"><table><thead><tr><th>Teacher</th><th style="text-align:right">Entered</th><th>Still missing</th></tr></thead><tbody>
+    ${x.rows.map(r=>`<tr><td>${r.miss.length ? (x.late ? "🔴" : "🟠") : "✅"} <b>${esc(r.name)}</b></td><td style="text-align:right"><b style="${r.miss.length ? "" : "color:var(--ok)"}">${r.done.length} / ${r.done.length + r.miss.length}</b></td>
+      <td class="sub">${r.miss.length ? r.miss.sort((a,b)=>classSort(a.course, b.course)).map(t=>`${esc(t.course)} ${esc(t.subject||t.name)}`).join(", ") : "All entered ✓"}</td></tr>`).join("")}</tbody></table></div>
+    <div style="margin-top:8px"><button class="btn-line btn-sm" onclick="openDatesheet('${x.id}')">📅 Datesheet & syllabus</button></div></div>`).join("");
+}
 /* Sir Kamran: Evening mein har teacher kam az kam 2 test har class mein — track record */
 function eveTestRecord(m){
   const out = [];
@@ -4865,7 +4886,7 @@ function sdExtras(){
     $("sdCoord").innerHTML = sh.map(s=>{ const C = coordChecks(s); C.filter(x=>!x.ok).forEach(x=>alerts.push(`${s}: ${x.title} — ${x.detail}`));
       return `<div class="panel"><h3>📋 ${s} coordinator checklist — today</h3>${C.map(x=>`<div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)">
         <span style="font-size:1.1rem">${x.ok ? "✅" : x.lvl === "bad" ? "🔴" : "🟠"}</span><div style="flex:1"><b>${x.title}</b><div class="sub">${x.detail}</div></div>
-        <button class="btn-line btn-sm" onclick="${go(x.page)}">Open</button></div>`).join("")}</div>`; }).join("")
+        <button class="btn-line btn-sm" onclick="${go(x.page)}">Open</button></div>`).join("")}</div>${exSylPanel(s, alerts)}`; }).join("")
       + (sh.includes("Evening") ? (()=>{ const R = eveTestRecord(m), low = R.filter(r=>r.n < EVE_TEST_TARGET);
           if(low.length && new Date().getDate() >= 15) alerts.push(`Evening tests: ${low.length} teacher-class${low.length>1?"es":""} below ${EVE_TEST_TARGET} tests this month`);
           return `<div class="panel"><h3>🧪 Evening tests — ${fmtM(m)} (target ${EVE_TEST_TARGET} per class)</h3>${R.length ? `<div class="tbl-wrap"><table><thead><tr><th>Teacher</th><th>Class</th><th>Subject</th><th style="text-align:right">Tests</th><th>Status</th></tr></thead><tbody>
@@ -9262,15 +9283,15 @@ function eveTestStatus(m){
 function caKpiList(tid, m){
   const o = classLogMonth(m, tid).find(x=>x.tid === tid); if(!o) return [];
   const t0 = todayStr();
-  return o.list.filter(x=>!x.skill && x.d < t0 && !(x.rec && (x.rec.s === "N" || x.rec.s === "C"))
+  return o.list.filter(x=>!x.skill && x.shift !== "Morning" && x.d < t0 && !(x.rec && (x.rec.s === "N" || x.rec.s === "C"))
       && !empRecs((DB.empAttendance||{})[x.d], tid, x.shift).some(r=>["A","E","U"].includes(r.s)))
     .map(x=>({...x, done: (DB.classAtt||[]).some(c=>c.date === x.d && (c.shift || "Evening") === x.shift && c.course === x.course && c.teacherId === tid
       && (!x.subject || !c.subject || c.subject === "General" || subjLike(c.subject, x.subject)))}));
 }
 function caKpiRow(tid, m){
   const L = caKpiList(tid, m), ok = L.filter(x=>x.done).length, miss = L.filter(x=>!x.done);
-  return ["🧑‍🏫 Class attendance marked", L.length ? Math.round(ok*100/L.length) : null,
-    L.length ? `${ok} / ${L.length} classes${miss.length ? ` · not marked: ${miss.slice(0,4).map(x=>`${fmtD(x.d)} ${x.course}${x.subject ? " " + x.subject : ""}`).join(", ")}${miss.length > 4 ? ` +${miss.length - 4} more` : ""} — Class Attendance page` : ""}` : "No timetabled classes before today this month"];
+  return ["🧑‍🏫 Class attendance marked (Evening)", L.length ? Math.round(ok*100/L.length) : null,
+    L.length ? `${ok} / ${L.length} Evening classes${miss.length ? ` · not marked: ${miss.slice(0,4).map(x=>`${fmtD(x.d)} ${x.course}${x.subject ? " " + x.subject : ""}`).join(", ")}${miss.length > 4 ? ` +${miss.length - 4} more` : ""} — Class Attendance page` : ""}` : "No Evening classes before today this month"];
 }
 function syKpiRows(tid, m){
   const yr = syMonths(syYearNow()).includes(m) ? syYearNow() : null;
@@ -9995,7 +10016,7 @@ function caStudents(c, subj, date, sh, keep){
 function loadClassAtt(){
   if(!$("caDate").value) $("caDate").value = wmDate();
   const date = $("caDate").value;
-  const cs = [...classKeysFor("Morning"), ...classKeysFor("Evening"), ...classKeysFor("Online")], csel = $("caClass"), keepC = csel.value.includes("|") || !csel.value ? csel.value : "Evening|" + csel.value;
+  const cs = [...(IS_TEACHER ? [] : classKeysFor("Morning")), ...classKeysFor("Evening"), ...classKeysFor("Online")], csel = $("caClass"), keepC = csel.value.includes("|") || !csel.value ? csel.value : "Evening|" + csel.value;   // v194: teachers — Morning class attendance nahi (sirf Evening + Online)
   csel.innerHTML = cs.length ? cs.map(k=>`<option value="${esc(k)}" ${k===keepC?"selected":""}>${k.startsWith("Online|") ? "🌐 Online · " : k.startsWith("Morning|") ? "🌅 Morning · " : "🌆 Evening · "}${esc(k.split("|")[1])}</option>`).join("") : `<option value="">— no classes —</option>`;
   const [csh, c] = caSplit(csel.value), tsel = $("caTeacher");
   if(!IS_TEACHER){
@@ -15582,7 +15603,8 @@ if(IS_ADMIN){
   if(IS_TEACHER){ document.body.classList.add("role-teacher"); const me = empById(MY_TID); if(me) ROLE_LABEL = "Teacher · " + me.name;
     document.querySelector('#nav button[data-page="mydash"]').style.display = "";
     if(!(DB.skillGroups||[]).some(g=>g.tid===MY_TID)) document.querySelector('#nav button[data-page="skilldev"]').style.display = "none";
-    if(!syChoices().length && !syMine().length) document.querySelector('#nav button[data-page="syllabus"]').style.display = "none";   // v143 / v163: jis teacher ki Morning ya Evening class + subject ho   // v116: sirf skill group ka teacher
+    if(!syChoices().length && !syMine().length) document.querySelector('#nav button[data-page="syllabus"]').style.display = "none";
+    if(![...classKeysFor("Evening"), ...classKeysFor("Online")].length){ const b = document.querySelector('#nav button[data-page="classatt"]'); if(b) b.style.display = "none"; }   // v194: sirf Morning wala teacher — class attendance nahi   // v143 / v163: jis teacher ki Morning ya Evening class + subject ho   // v116: sirf skill group ka teacher
     setTimeout(()=>{ const ev = eveTestStatus(wm()).filter(x=>x.need); if(ev.length) toast(`⏰ This month ${ev.map(x=>`${x.c}: ${x.n}/${EVE_TEST_TARGET} tests`).join(", ")} — take 2 tests in every Evening class`); }, 1200); }
   if(MY_SID) document.querySelector('#nav button[data-page="staffdash"]').style.display = "";
   if(MY_SCOPE === "Morning"){ const b = document.querySelector('#nav button[data-page="classatt"]'); if(b) b.style.display = "none"; }   // v105: Evening class attendance
