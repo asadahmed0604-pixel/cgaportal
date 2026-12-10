@@ -1554,7 +1554,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v196 · 10 Dec 2026";
+const BUILD = "v197 · 10 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -9305,7 +9305,7 @@ function syKpiRows(tid, m){
   const set = L.filter(x=>{ const t = (x.targets||{})[m]; return t && (String(t.text||"").trim() || (t.files||[]).length); });
   const nm = x => `${x.course} ${x.subject}`;
   const upd = ["📚 Syllabus tracker updated", n ? Math.round(set.length*100/n) : null,
-    n ? `${fmtM(m)} target set in ${set.length} / ${n} tracker${n>1?"s":""}${L.length > set.length ? ` · not set: ${L.filter(x=>!set.includes(x)).map(nm).join(", ")}` : ""}${missing.length ? ` · no tracker yet: ${missing.map(nm).join(", ")}` : ""}` : "No class + subject to track"];
+    n ? `${fmtM(m)} target set in ${set.length} / ${n} tracker${n>1?"s":""}${L.length > set.length ? ` · not set: ${L.filter(x=>!set.includes(x)).map(nm).join(", ")}` : ""}${missing.length ? ` · no tracker yet: ${missing.map(x=>nm(x) + (x.src === "stu" && !IS_TEACHER ? ` (subject teacher of ${x.who.length} student${x.who.length>1?"s":""}: ${x.who.slice(0,3).join(", ")}${x.who.length>3?"…":""})` : "")).join(", ")}` : ""}` : "No class + subject to track"];
   const ot = L.map(x=>({x, k:syStats(x, m)})).filter(o=>o.k.onTrack !== null);
   const cov = ["📈 Syllabus coverage", ot.length ? Math.round(avgOf(ot.map(o=>o.k.onTrack))) : null,
     ot.length ? `Topics planned till ${fmtM(m)} covered: ${ot.map(o=>`${nm(o.x)} ${o.k.onTrack}%`).join(" · ")}` : L.length ? "No topics planned till this month yet" : "—"];
@@ -10343,11 +10343,19 @@ function syMine(){
 }
 /* v163: Morning AUR Evening — class + subject: Employees → Assign se, aur Evening mein bache ke subject par laga teacher bhi */
 function syChoices(){
-  const out = [], add = (sh, c, sub, tid) => { sub = String(sub||"").trim(); if(!["Morning","Evening"].includes(sh) || !sub || !tid || SY_SKIP.test(sub)) return;
-    if(!out.some(w=>w.tid===tid && sySame(w, {shift:sh, course:c, subject:sub}))) out.push({shift:sh, course:c, subject:sub, tid}); };     // v186: double period / milta julta naam — aik
-  DB.employees.forEach(e=>{ if(IS_TEACHER && e.id !== MY_TID) return; (e.assignments||[]).forEach(a=>add(a.shift, a.course, a.subject, e.id)); });
+  const out = [], add = (sh, c, sub, tid, src, who) => { sub = String(sub||"").trim(); if(!["Morning","Evening"].includes(sh) || !sub || !tid || SY_SKIP.test(sub)) return;
+    let w = out.find(w=>w.tid===tid && sySame(w, {shift:sh, course:c, subject:sub}));
+    if(!w){ w = {shift:sh, course:c, subject:sub, tid, src, who:[]}; out.push(w); }     // v186: double period / milta julta naam — aik
+    if(src === "asg") w.src = "asg"; if(who && !w.who.includes(who)) w.who.push(who); };
+  /* v197: teacher ke subjects = Employees → Assign mein likhe subjects. Agar likhe hain to bachon ke subject-teacher se sirf wahi subjects
+     (kisi bache ke "Economics" par ghalti se physics teacher laga ho to us ka tracker nahi). Assign mein subject hi na ho to bachon wale sab. */
+  const asgSubj = {};
+  DB.employees.forEach(e=>{ if(IS_TEACHER && e.id !== MY_TID) return; (e.assignments||[]).forEach(a=>{ add(a.shift, a.course, a.subject, e.id, "asg");
+    if(String(a.subject||"").trim() && !SY_SKIP.test(a.subject)) (asgSubj[e.id] = asgSubj[e.id] || new Set()).add(syKey(a.subject)); }); });
   DB.students.forEach(st=>{ if(st.shift !== "Evening" || st.status === "Left") return;
-    (st.subjects||[]).forEach(x=>{ if(x.teacherId && (!IS_TEACHER || x.teacherId === MY_TID)) classesOf(st).forEach(c=>add("Evening", c, x.name, x.teacherId)); }); });
+    (st.subjects||[]).forEach(x=>{ if(!x.teacherId || (IS_TEACHER && x.teacherId !== MY_TID)) return;
+      const S = asgSubj[x.teacherId]; if(S && S.size && !S.has(syKey(x.name))) return;
+      classesOf(st).forEach(c=>add("Evening", c, x.name, x.teacherId, "stu", st.name)); }); });
   return out.sort((a,b)=>(a.shift === b.shift ? 0 : a.shift === "Morning" ? -1 : 1) || classSort(a.course, b.course) || a.subject.localeCompare(b.subject));
 }
 const syShiftTxt = x => (x.shift || "Morning") === "Evening" ? "🌆 Evening" : "🌅 Morning";
