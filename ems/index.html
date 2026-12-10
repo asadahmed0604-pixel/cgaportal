@@ -1554,7 +1554,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v193 · 9 Dec 2026";
+const BUILD = "v194 · 10 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -9262,15 +9262,15 @@ function eveTestStatus(m){
 function caKpiList(tid, m){
   const o = classLogMonth(m, tid).find(x=>x.tid === tid); if(!o) return [];
   const t0 = todayStr();
-  return o.list.filter(x=>!x.skill && x.d < t0 && !(x.rec && (x.rec.s === "N" || x.rec.s === "C"))
+  return o.list.filter(x=>!x.skill && x.shift !== "Morning" && x.d < t0 && !(x.rec && (x.rec.s === "N" || x.rec.s === "C"))
       && !empRecs((DB.empAttendance||{})[x.d], tid, x.shift).some(r=>["A","E","U"].includes(r.s)))
     .map(x=>({...x, done: (DB.classAtt||[]).some(c=>c.date === x.d && (c.shift || "Evening") === x.shift && c.course === x.course && c.teacherId === tid
       && (!x.subject || !c.subject || c.subject === "General" || subjLike(c.subject, x.subject)))}));
 }
 function caKpiRow(tid, m){
   const L = caKpiList(tid, m), ok = L.filter(x=>x.done).length, miss = L.filter(x=>!x.done);
-  return ["🧑‍🏫 Class attendance marked", L.length ? Math.round(ok*100/L.length) : null,
-    L.length ? `${ok} / ${L.length} classes${miss.length ? ` · not marked: ${miss.slice(0,4).map(x=>`${fmtD(x.d)} ${x.course}${x.subject ? " " + x.subject : ""}`).join(", ")}${miss.length > 4 ? ` +${miss.length - 4} more` : ""} — Class Attendance page` : ""}` : "No timetabled classes before today this month"];
+  return ["🧑‍🏫 Class attendance marked (Evening)", L.length ? Math.round(ok*100/L.length) : null,
+    L.length ? `${ok} / ${L.length} Evening classes${miss.length ? ` · not marked: ${miss.slice(0,4).map(x=>`${fmtD(x.d)} ${x.course}${x.subject ? " " + x.subject : ""}`).join(", ")}${miss.length > 4 ? ` +${miss.length - 4} more` : ""} — Class Attendance page` : ""}` : "No Evening classes before today this month"];
 }
 function syKpiRows(tid, m){
   const yr = syMonths(syYearNow()).includes(m) ? syYearNow() : null;
@@ -9995,7 +9995,7 @@ function caStudents(c, subj, date, sh, keep){
 function loadClassAtt(){
   if(!$("caDate").value) $("caDate").value = wmDate();
   const date = $("caDate").value;
-  const cs = [...classKeysFor("Morning"), ...classKeysFor("Evening"), ...classKeysFor("Online")], csel = $("caClass"), keepC = csel.value.includes("|") || !csel.value ? csel.value : "Evening|" + csel.value;
+  const cs = [...(IS_TEACHER ? [] : classKeysFor("Morning")), ...classKeysFor("Evening"), ...classKeysFor("Online")], csel = $("caClass"), keepC = csel.value.includes("|") || !csel.value ? csel.value : "Evening|" + csel.value;   // v194: teachers — Morning class attendance nahi (sirf Evening + Online)
   csel.innerHTML = cs.length ? cs.map(k=>`<option value="${esc(k)}" ${k===keepC?"selected":""}>${k.startsWith("Online|") ? "🌐 Online · " : k.startsWith("Morning|") ? "🌅 Morning · " : "🌆 Evening · "}${esc(k.split("|")[1])}</option>`).join("") : `<option value="">— no classes —</option>`;
   const [csh, c] = caSplit(csel.value), tsel = $("caTeacher");
   if(!IS_TEACHER){
@@ -15582,7 +15582,8 @@ if(IS_ADMIN){
   if(IS_TEACHER){ document.body.classList.add("role-teacher"); const me = empById(MY_TID); if(me) ROLE_LABEL = "Teacher · " + me.name;
     document.querySelector('#nav button[data-page="mydash"]').style.display = "";
     if(!(DB.skillGroups||[]).some(g=>g.tid===MY_TID)) document.querySelector('#nav button[data-page="skilldev"]').style.display = "none";
-    if(!syChoices().length && !syMine().length) document.querySelector('#nav button[data-page="syllabus"]').style.display = "none";   // v143 / v163: jis teacher ki Morning ya Evening class + subject ho   // v116: sirf skill group ka teacher
+    if(!syChoices().length && !syMine().length) document.querySelector('#nav button[data-page="syllabus"]').style.display = "none";
+    if(![...classKeysFor("Evening"), ...classKeysFor("Online")].length){ const b = document.querySelector('#nav button[data-page="classatt"]'); if(b) b.style.display = "none"; }   // v194: sirf Morning wala teacher — class attendance nahi   // v143 / v163: jis teacher ki Morning ya Evening class + subject ho   // v116: sirf skill group ka teacher
     setTimeout(()=>{ const ev = eveTestStatus(wm()).filter(x=>x.need); if(ev.length) toast(`⏰ This month ${ev.map(x=>`${x.c}: ${x.n}/${EVE_TEST_TARGET} tests`).join(", ")} — take 2 tests in every Evening class`); }, 1200); }
   if(MY_SID) document.querySelector('#nav button[data-page="staffdash"]').style.display = "";
   if(MY_SCOPE === "Morning"){ const b = document.querySelector('#nav button[data-page="classatt"]'); if(b) b.style.display = "none"; }   // v105: Evening class attendance

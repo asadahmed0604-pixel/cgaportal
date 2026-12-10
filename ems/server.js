@@ -259,7 +259,7 @@ const asgCovers = (me, sh, c, subj) => !!me && (me.assignments || []).some((a) =
   && teachShifts(me).includes(a.shift) && !!a.subject && (!subj || subjHit(new Set([keyOf(a.subject)]), subj)));
 const meOf = (d, tid) => (d.employees || []).find((e) => e.id === tid) || null;
 const testSeen = (t, tid, cls, me) => !!t && cls.has(t.shift + "|" + t.course) && (!t.teacherId || t.teacherId === tid || asgCovers(me, t.shift, t.course, t.subject));
-const OWN_SH = ["Morning", "Evening", "Online"];   // v180: Morning class attendance bhi                         // v155: teacher apne test / class attendance Evening aur Online classes mein
+const OWN_SH = ["Evening", "Online"];   // v194: Morning class attendance teachers ke paas nahi (v180 wapas)                         // v155: teacher apne test / class attendance Evening aur Online classes mein
 const TEST_SH = ["Morning", "Evening", "Online"];             // v161: Morning teachers bhi apne test bana sakte hain
 const testOwn = (t, tid, cls) => !!t && t.by === "teacher" && t.teacherId === tid && TEST_SH.includes(t.shift) && cls.has(t.shift + "|" + t.course);
 const catOwn = (c, tid, cls) => !!c && c.teacherId === tid && OWN_SH.includes(c.shift || "Evening") && cls.has((c.shift || "Evening") + "|" + c.course);

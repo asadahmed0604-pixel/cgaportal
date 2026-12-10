@@ -1311,3 +1311,10 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - the parents' chat "Attendance" answer;
   - the class position;
   - office: student profile → Attendance tab, report cards (attendance %), and the profile summary.
+
+## v194 — Morning class attendance removed from teachers
+- Teachers no longer mark **Morning** class attendance: Class Attendance lists only their **Evening** (and 🌐 Online) classes.
+  - A Morning-only teacher doesn't see the Class Attendance page at all.
+  - The server no longer accepts Morning class attendance from a teacher.
+- The teacher KPI row is now **🧑‍🏫 Class attendance marked (Evening)**. It counts only Evening timetabled classes, so Morning classes no longer affect the KPI.
+- The office (Executive / Admin) can still see and mark all classes.
