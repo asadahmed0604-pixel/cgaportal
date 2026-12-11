@@ -1074,7 +1074,14 @@ function manifest(kind) {
     icons: [192, 512].map((n) => ({ src: `/icons/cga-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose: "any" })) });
 }
 /* Sirf page ka request — data kabhi cache nahi hota; internet na ho to saada paigham */
+const push = require("./push")({ DATA_DIR, dbNow: () => dbNow() });            // v198: teacher ko raat 10 baje agle din ka timetable
 const SW_JS = `self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("push", (e) => {
+  e.waitUntil(fetch("/api/push/next", { credentials: "include", cache: "no-store" }).then((r) => r.ok ? r.json() : null).catch(() => null)
+    .then((d) => self.registration.showNotification((d && d.title) || "CGA — tomorrow's timetable", { body: (d && d.body) || "Open the app to see your classes for tomorrow.", icon: "/icons/cga-192.png", badge: "/icons/cga-192.png", tag: "ems-tt", data: { url: "/teacher" } })));
+});
+self.addEventListener("notificationclick", (e) => { e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window" }).then((L) => { for (const c of L) if ("focus" in c) return c.focus(); return self.clients.openWindow((e.notification.data && e.notification.data.url) || "/"); })); });
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {
   if (e.request.mode !== "navigate") return;
@@ -1388,6 +1395,20 @@ const server = http.createServer(async (req, res) => {
       const m = /^\d{4}-\d{2}$/.test(url.searchParams.get("m") || "") ? url.searchParams.get("m") : pktToday().slice(0, 7);
       const d = dbNow() || {}, all = require("./fee-proc").feeProcStats(d, m, pktToday()), sc = role === "exec" ? "" : scopeOf(auth.sid);
       return sendJson(res, 200, { m, today: pktToday(), stats: sc ? { [sc]: all[sc] || { unpaid: [], r7: [], r10: [], adm: [] } } : all });
+    }
+    /* v198: web push — teacher apne phone ko subscribe kare; SW push par agla din yahan se leta hai */
+    if (p.startsWith("/api/push/")) {
+      if (role !== "teacher") return sendJson(res, 403, { error: "Teachers only" });
+      if (p === "/api/push/key" && req.method === "GET") return sendJson(res, 200, { key: push.pub, on: push.has(tid) });
+      if (p === "/api/push/next" && req.method === "GET") return sendJson(res, 200, push.nextDay(tid));
+      if (req.method === "POST") {
+        if (!sameOrigin(req)) return sendJson(res, 403, { error: "origin" });
+        const body = JSON.parse((await readBody(req)) || "{}");
+        if (p === "/api/push/sub") return push.addSub(tid, body.sub, `${isHttps(req) ? "https" : "http"}://${req.headers.host || ""}`) ? sendJson(res, 200, { ok: true }) : sendJson(res, 400, { error: "Bad subscription" });
+        if (p === "/api/push/unsub") { push.delSub(tid, body.endpoint || ""); return sendJson(res, 200, { ok: true }); }
+        if (p === "/api/push/test") { if (tooMany("pt:" + tid, 5, 3600e3)) return sendJson(res, 429, { error: "Too many tests — try later" }); return sendJson(res, 200, { sent: await push.pushTo(tid), next: push.nextDay(tid) }); }
+      }
+      return sendJson(res, 404, { error: "not found" });
     }
     /* v151: server ke rozana backups — Executive dekh sakta hai ke kis din kitne challans the, aur ghayab challans wapas la sakta hai */
     if (p === "/api/backups" && req.method === "GET") {
