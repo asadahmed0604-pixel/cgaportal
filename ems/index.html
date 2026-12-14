@@ -1555,7 +1555,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v198 · 10 Dec 2026";
+const BUILD = "v199 · 14 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -8315,19 +8315,28 @@ function exGrid(resetDefaults){
   const dDate = $("ex_date").value, dTot = $("ex_total").value;
   const tOpts = sel => `<option value="">— any class teacher —</option>` + DB.employees.filter(e=>e.category==="Teacher").sort((a,b)=>a.name.localeCompare(b.name))
     .map(e=>`<option value="${e.id}" ${e.id===sel?"selected":""}>${esc(e.name)}${(e.assignments||[]).some(a=>a.shift===sh) ? "" : " (not assigned in this shift)"}</option>`).join("");
-  $("ex_grid").innerHTML = cls.length ? cls.map(c=>{ const subs = classSubjects(sh, c);
-    return `<div class="panel" style="margin:8px 0;padding:10px 12px"><b>${esc(c)}</b> <span class="sub">· ${subs.length} subjects</span>
-      <div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th></th><th>Subject</th><th>Teacher (enters the marks)</th><th>Date</th><th>Total</th></tr></thead><tbody>
-      ${subs.map(x=>{ const k = c+"|"+keyify(x), have = EXF.have.has(k), d = EXF.draft[k] || {on:true, tid:guessTeacher(sh, c, x)};
-        return `<tr data-k="${esc(k)}" data-c="${esc(c)}" data-s="${esc(x)}" ${have?'data-have="1"':""}>
+  /* v199: har subject ke kai papers (P1, P2…) — har paper alag din / total / teacher; paper ka subject "Islamiyat P1" (marks, syllabus, report alag) */
+  EXF.np = EXF.np || {};
+  $("ex_grid").innerHTML = cls.length ? cls.map(c=>{ const subs0 = classSubjects(sh, c);
+    const subs = subs0.flatMap(x=>{ if (/\sP\d$/i.test(x)) return [{x, base:x, i:0, n:1, fixed:1}]; const n = EXF.np[c+"|"+x] || ([...EXF.have].some(h=>h.startsWith(c+"|"+keyify(x)+"p")) ? 2 : 1);
+      return n > 1 ? Array.from({length:n}, (_,i)=>({x:`${x} P${i+1}`, base:x, i, n})) : [{x, base:x, i:0, n:1}]; });
+    return `<div class="panel" style="margin:8px 0;padding:10px 12px"><b>${esc(c)}</b> <span class="sub">· ${subs0.length} subjects · ${subs.length} papers</span>
+      <span style="float:right"><button class="btn-line btn-sm" onclick="exSplitAll('${esc(c)}',2)">P1 + P2 for all subjects</button> <button class="btn-line btn-sm" onclick="exSplitAll('${esc(c)}',1)">One paper each</button></span>
+      <div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th></th><th>Subject / paper</th><th>Papers</th><th>Teacher (enters the marks)</th><th>Date</th><th>Total</th></tr></thead><tbody>
+      ${subs.map(({x, base, i, n, fixed})=>{ const k = c+"|"+keyify(x), have = EXF.have.has(k), d = EXF.draft[k] || (i ? {...(EXF.draft[c+"|"+keyify(`${base} P1`)]||{}), date:"", on:true} : null) || {on:true, tid:guessTeacher(sh, c, base)};
+        if(!d.tid) d.tid = guessTeacher(sh, c, base);
+        return `<tr data-k="${esc(k)}" data-c="${esc(c)}" data-s="${esc(x)}" ${have?'data-have="1"':""} ${i ? 'style="background:#F7FAFB"' : ""}>
           <td><input type="checkbox" class="ex-on" style="width:auto" ${have||d.on?"checked":""} ${have?"disabled":""}></td>
-          <td><b>${esc(x)}</b>${have ? ` <span class="badge b-paid">created</span>` : ""}</td>
+          <td>${i ? `<span class="sub" style="margin-left:14px">↳</span> ` : ""}<b>${esc(x)}</b>${have ? ` <span class="badge b-paid">created</span>` : ""}</td>
+          <td>${i ? "" : fixed ? `<span class="small muted">own paper</span>` : `<select style="width:auto;padding:4px 6px" onchange="exSetPapers('${esc(c)}','${esc(base).replace(/'/g,"&#39;")}',this.value)">${[1,2,3].map(v=>`<option value="${v}" ${v===n?"selected":""}>${v === 1 ? "1 paper" : v + " papers"}</option>`).join("")}</select>`}</td>
           <td>${have ? "" : `<select class="ex-t">${tOpts(d.tid)}</select>`}</td>
           <td>${have ? "" : `<input type="date" class="ex-d" value="${d.date || dDate}">`}</td>
           <td style="max-width:90px">${have ? "" : `<input type="number" class="ex-m" min="1" value="${d.total || dTot}">`}</td></tr>`; }).join("")}
       </tbody></table></div></div>`; }).join("")
     : `<div class="note">Choose classes above — each class's subjects (papers) will appear below.</div>`;
 }
+function exSetPapers(c, subj, n){ exReadGrid(); EXF.np[c+"|"+subj] = +n || 1; exGrid(); }
+function exSplitAll(c, n){ exReadGrid(); classSubjects($("ex_shift").value, c).filter(x=>!/\sP\d$/i.test(x)).forEach(x=>{ EXF.np[c+"|"+x] = n; }); exGrid(); }
 function saveExamGroup(){
   exReadGrid();
   const name = EXF.examId ? (DB.tests.find(t=>t.examId===EXF.examId)||{}).examName || $("ex_name").value.trim() : $("ex_name").value.trim();

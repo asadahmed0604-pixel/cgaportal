@@ -1355,3 +1355,9 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
   - The server makes its own VAPID keys once (`DATA_DIR/push-vapid.json`; never in the repo) and keeps subscriptions in `DATA_DIR/push-subs.json`.
   - The push carries no data. The service worker fetches `/api/push/next` with the teacher's own login and shows it, so no third-party push library is used.
   - Dead subscriptions (404 / 410) are removed. The send runs once a day, between 22:00 and 22:30.
+
+## v199 — Multiple papers per subject (P1 / P2 / P3)
+- Create Exam / "+ Classes / papers": every subject row has a **Papers** select (1, 2 or 3 papers).
+- Per class buttons: **P1 + P2 for all subjects** and **One paper each**.
+- Each paper is its own test (e.g. "Islamiyat P1", "Islamiyat P2") with its own date, teacher, syllabus and marks — so papers can be on separate days in the datesheet.
+- Subjects that are already separate papers (names ending in "P1"/"P2") stay as they are.
