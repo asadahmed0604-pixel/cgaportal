@@ -73,7 +73,7 @@ button{cursor:pointer}
 .b .tm{display:block;text-align:right;font-size:.68rem;opacity:.6;margin-top:4px}
 .b h4{font-size:1rem;margin-bottom:6px;color:var(--navy);font-weight:800}
 .b.me h4{color:#fff}
-.b p{margin:4px 0}
+.b p{margin:4px 0;white-space:pre-line}
 .b ul{list-style:none;margin:6px 0 2px}
 .b li{position:relative;padding:5px 0 5px 16px;border-top:1px dashed var(--line);font-size:.92rem}
 .b li:first-child{border-top:none}
@@ -361,6 +361,7 @@ $("compose").addEventListener("submit", async (e)=>{
     catch(err){ typing(false); if(err.message !== "login") bot([{t:"p", text:err.message}], "warn"); }
     return;
   }
+  if(/date ?sheet|syllab|mocks?\b|exam (schedule|date|timetable)|paper (date|schedule)/i.test(text) && (ME.exams||[]).some(x=>x.child === KID.id)){ showDatesheet(); return; }   // v200
   ask(text, true);
 });
 function autoGrow(){ const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(120, t.scrollHeight) + "px"; }

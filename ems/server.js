@@ -856,6 +856,10 @@ const PARENT_KEY = crypto.createHash("sha256").update(fs.readFileSync(SECRET_FIL
 const psign = (x) => crypto.createHmac("sha256", PARENT_KEY).update(x).digest("base64url");
 const LOGINS_FILE = path.join(DATA_DIR, "parent-logins.json");
 let parentLogins = {};
+/* v200: datesheet wale (khud bane) notices — parent ne dekh liya to "new" na rahe (DB mein nahi, alag file) */
+const NSEEN_FILE = path.join(DATA_DIR, "parent-notice-seen.json");
+let noticeSeen = {};
+try { noticeSeen = JSON.parse(fs.readFileSync(NSEEN_FILE, "utf8")) || {}; } catch { noticeSeen = {}; }
 try { parentLogins = JSON.parse(fs.readFileSync(LOGINS_FILE, "utf8")); } catch { parentLogins = {}; }
 let parsed = { v: -1, db: null };
 function dbNow() {
@@ -936,18 +940,9 @@ function timetableFor(d, st) {
 }
 /* v181: exam datesheet + syllabus — office ne "publish" kiya ho (t.pub); har bache ki class + subjects ke papers; exam khatam hone ke 3 din baad tak */
 function examsFor(d, kids) {
-  const t0 = pktToday(), lim = new Date(Date.parse(t0 + "T12:00:00Z") - 3 * 864e5).toISOString().slice(0, 10), { takesSubj } = require("./student-report");
-  const out = [];
-  kids.forEach((st) => {
-    const by = {};
-    (d.tests || []).forEach((t) => { if (!t || !t.examId || !t.pub || !stuIn(st, t.shift, t.course) || !takesSubj(st, t.subject)) return;
-      (by[t.examId] = by[t.examId] || []).push(t); });
-    Object.values(by).forEach((L) => { L.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-      if (String(L[L.length - 1].date) < lim) return;
-      out.push({ child: st.id, name: st.name, exam: L[0].examName || L[0].name, course: L[0].course,
-        papers: L.map((t) => ({ date: t.date, subject: t.subject || t.name, total: +t.total || 0, syllabus: t.syllabus || "" })) }); });
-  });
-  return out.sort((a, b) => String(a.papers[0].date).localeCompare(String(b.papers[0].date)));
+  const { examsOf } = require("./student-report"), t0 = pktToday();
+  return kids.flatMap((st) => examsOf(d, st, t0).map((x) => ({ child: st.id, name: st.name, ...x })))
+    .sort((a, b) => String(a.papers[0].date).localeCompare(String(b.papers[0].date)));
 }
 /* v169: is ghar ke bachon ke liye chalu notices (shift / class ke hisaab se), naye pehle */
 function noticesFor(d, kids, key) {
@@ -957,6 +952,10 @@ function noticesFor(d, kids, key) {
   const L = (d.notices || []).filter((n) => n && n.title && (!n.from || n.from <= t0) && (!n.to || n.to >= t0) && kids.some((k) => fits(n, k)))
     .sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 30)
     .map((n) => ({ id: n.id, title: n.title, text: n.text, important: !!n.important, date: String(n.at || "").slice(0, 10), seen: !!(n.seen && n.seen[key]) }));
+  /* v200: publish hua datesheet + syllabus notices mein bhi (har bache ka apna) */
+  examsFor(d, kids).slice().reverse().forEach((x) => { const sy = x.papers.filter((p) => p.syllabus).length;
+    L.unshift({ id: `exam-${x.examId}-${x.child}`, title: `📅 ${x.exam} — datesheet${sy ? " & syllabus" : ""} (${x.name})`, important: false, date: t0, seen: !!(noticeSeen[key] || {})[`exam-${x.examId}-${x.child}`],
+      text: x.papers.map((p) => `${p.date} — ${p.subject}${p.total ? ` (${p.total} marks)` : ""}${p.syllabus ? `\nSyllabus: ${p.syllabus}` : ""}`).join("\n\n") }); });
   /* v183: fee — 7 tareekh se reminder, 10 se "kal se class mein nahi" (sirf jab tak is mahine ka challan baqi; month-end wale nahi) */
   const m = t0.slice(0, 7), dd = +t0.slice(8, 10), { paidOn } = require("./fee-proc");
   const FU = ((d.feeProc || {})[m] || {}).fu || {};
@@ -1222,6 +1221,8 @@ const server = http.createServer(async (req, res) => {
       if (p === "/parent/api/notice-seen") {
         const ids = new Set(noticesFor(who.db, kids, who.key).filter((n) => !n.seen).map((n) => n.id));
         const want = (Array.isArray(body.ids) ? body.ids : []).map(String).filter((id) => ids.has(id));
+        const ex = want.filter((id) => id.startsWith("exam-"));
+        if (ex.length) { const m = noticeSeen[who.key] = noticeSeen[who.key] || {}; ex.forEach((id) => { m[id] = pktToday(); }); try { writeAtomic(NSEEN_FILE, JSON.stringify(noticeSeen)); } catch {} }
         if (want.length) mutateDb((d) => { (d.notices || []).forEach((n) => { if (want.includes(n.id)) { n.seen = n.seen || {}; n.seen[who.key] = pktToday(); } }); });
         return sendJson(res, 200, { ok: true, n: want.length });
       }

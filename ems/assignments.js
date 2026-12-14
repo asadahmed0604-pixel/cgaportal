@@ -10,7 +10,7 @@ const path = require("path");
 const crypto = require("crypto");
 const ai = require("./ai");
 const { buildDiagram, cleanGrid, gridSvg, diagramText } = require("./diagram");
-const { studentReport, homeworkOf, HW_QUALITY } = require("./student-report");
+const { studentReport, homeworkOf, HW_QUALITY, examsOf } = require("./student-report");
 const { feeSummary } = require("./parent-bot");
 
 const GRACE_MS = 90e3;                        // timer khatam hone ke baad network ke liye thori mohlat
@@ -639,6 +639,7 @@ module.exports = function setup(ctx) {
       if (!st) return sendJson(res, 400, { error: "Choose a student." });
       const r = studentReport(fam.db, st, pktDate());
       if (!fam.self) r.fees = feeSummary(fam.db, st);
+      r.exams = examsOf(fam.db, st, pktDate());   // v200
       /* v90: portal se photos bhej diye, teacher ne abhi confirm nahi kiya */
       (r.homework || []).forEach((h) => { const x = hwSubs[hwKey(h.id, st.id)]; if ((h.state === "pending" || h.state === "missed") && x && (x.files || []).length) h.state = "submitted"; });        // v83: parents app — fees (bacha khud login kare to nahi)
       r.assignments = assignments.filter((a) => open(a, pktDate()) && (a.studentIds || []).includes(st.id)).map((a) => {

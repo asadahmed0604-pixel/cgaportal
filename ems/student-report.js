@@ -245,7 +245,20 @@ function studentReport(db, st, today) {
   };
 }
 
+/* v200: published exam datesheet + syllabus (office ne "Publish to parents" kiya) — parent chat, notices aur My Report teeno yahi use karte hain.
+   Bache ki class + shift; Morning mein sirf us ke subjects ke papers (P1 / P2 bhi); exam khatam hone ke 3 din baad tak */
+function examsOf(db, st, today) {
+  const lim = new Date(Date.parse(today + "T12:00:00Z") - 3 * 864e5).toISOString().slice(0, 10);
+  const inCls = (t) => (t.shift === "Online" ? (st.mode === "Online" || st.shift === "Online") : st.shift === t.shift) && classesOf(st).includes(t.course);
+  const by = {};
+  (db.tests || []).forEach((t) => { if (!t || !t.examId || !t.pub || !inCls(t) || !takesSubj(st, String(t.subject || "").replace(/\s+P\d$/i, ""))) return;
+    (by[t.examId] = by[t.examId] || []).push(t); });
+  return Object.entries(by).map(([examId, L]) => { L.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.subject).localeCompare(String(b.subject)));
+      return String(L[L.length - 1].date) < lim ? null : { examId, exam: L[0].examName || L[0].name, course: L[0].course,
+        papers: L.map((t) => ({ date: t.date, subject: t.subject || t.name, total: +t.total || 0, syllabus: t.syllabus || "" })) }; })
+    .filter(Boolean).sort((a, b) => String(a.papers[0].date).localeCompare(String(b.papers[0].date)));
+}
 module.exports = {
-  attOf,
+  attOf, examsOf,
   absZero,
   HW_QUALITY, studentReport, classesFor, homeworkOf, takesSubj, classPosition, resultsHold };
