@@ -1361,3 +1361,9 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
 - Per class buttons: **P1 + P2 for all subjects** and **One paper each**.
 - Each paper is its own test (e.g. "Islamiyat P1", "Islamiyat P2") with its own date, teacher, syllabus and marks — so papers can be on separate days in the datesheet.
 - Subjects that are already separate papers (names ending in "P1"/"P2") stay as they are.
+
+## v200 — Exam datesheet & syllabus easier to find for parents
+- One shared function `examsOf(db, st, today)` in `student-report.js` (published papers of the child's class/shift and subjects; P1/P2 papers match the base subject).
+- Parents app: each published exam also appears in **📢 Notices** (dates + syllabus, "new" until opened; seen state in `DATA_DIR/parent-notice-seen.json`, not in the DB).
+- Typing "datesheet", "syllabus", "mocks" or "exam date" in the chat opens the datesheet.
+- **My Report** (parents and students) shows a "📅 <exam> — datesheet & syllabus" card; papers without syllabus show "Will be shared soon".
