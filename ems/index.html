@@ -1555,7 +1555,7 @@ const seedSubjects = () => DEFAULT_SUBJECTS.map(([name,level,k,only],i)=>
 
 /* Kaunsi file chal rahi hai — Downloads mein kai copies jama ho jati hain, ye batata hai
    ke ye nayi hai ya purani. Sidebar ke neeche aur Settings mein likha aata hai. */
-const BUILD = "v200 · 14 Dec 2026";
+const BUILD = "v201 · 14 Dec 2026";
 
 /* ---------- Expense categories ---------- */
 const EXPENSE_CATS = ["Utility Bill","Maintenance & Repair","Development","Marketing",
@@ -8416,14 +8416,36 @@ function printDatesheet(examId){
     <tbody>${ts.filter(t=>t.course===c).map(t=>`<tr><td style="border:1px solid #999;padding:6px;white-space:nowrap">${new Date(t.date+"T00:00").toLocaleDateString("en-GB",{weekday:"long"})}<br>${fmtD(t.date)}</td><td style="border:1px solid #999;padding:6px"><b>${esc(t.subject||t.name)}</b></td><td style="border:1px solid #999;padding:6px;text-align:center">${t.total}</td><td style="border:1px solid #999;padding:6px;white-space:pre-wrap">${esc(t.syllabus||"")}</td></tr>`).join("")}</tbody></table></div>`).join("");
   printWhenReady();
 }
-/* teacher dashboard: jin papers ka syllabus abhi nahi likha (deadline ho to) */
+/* v201: teacher dashboard (login par sab se upar) — aane wale exams (Pre Mocks / 2nd Term …) ke apne papers ka syllabus: card + har paper */
 function sylDueAlert(){
-  const keys = [...myClassKeys()], t0 = todayStr();
-  const L = DB.tests.filter(t=>t.examId && t.sylDue && !String(t.syllabus||"").trim() && exPaperMine(t) && String(t.date) >= t0);
-  if(!L.length) return "";
-  const due = L.map(t=>t.sylDue).sort()[0], late = due < t0, ex = [...new Set(L.map(t=>t.examId))];
-  return `<div class="note" style="margin-bottom:12px;${late ? "border-left-color:var(--danger);background:#FDECEA" : "border-left-color:#d9a400;background:#FFF6E0"}">📚 <b>${late ? "Exam syllabus overdue" : "Enter your exam syllabus"}</b> — ${L.length} paper${L.length>1?"s":""} (${L.slice(0,5).map(t=>`${esc(t.course)} ${esc(t.subject||"")}`).join(", ")}${L.length > 5 ? "…" : ""}) need the syllabus by <b>${fmtD(due)}</b>${late ? " — the deadline has passed" : ""}. Parents see it with the datesheet.
-    ${ex.map(id=>`<button class="btn-red btn-sm" style="margin-left:6px" onclick="openExamSyllabus('${id}')">📚 Enter syllabus${ex.length > 1 ? " — " + esc((DB.tests.find(t=>t.examId===id)||{}).examName || "") : ""}</button>`).join("")}</div>`;
+  const t0 = todayStr(), by = {};
+  DB.tests.filter(t=>t.examId && exPaperMine(t) && String(t.date) >= t0).forEach(t=>{ (by[t.examId] = by[t.examId] || []).push(t); });
+  const E = Object.values(by).map(L=>({id:L[0].examId, name:[...new Set(L.map(t=>t.examName||t.name))].join(" / "), due:L.map(t=>t.sylDue).find(Boolean) || "",
+      miss:L.filter(t=>!String(t.syllabus||"").trim()).sort((a,b)=>String(a.date).localeCompare(String(b.date))), n:L.length})).filter(x=>x.miss.length)
+    .sort((a,b)=>String(a.due||"9").localeCompare(String(b.due||"9")));
+  if(!E.length) return "";
+  const late = E.some(x=>x.due && x.due < t0), left = d => { const n = Math.round((new Date(d+"T00:00") - new Date(t0+"T00:00"))/864e5); return n < 0 ? `${-n} day${n===-1?"":"s"} late` : n === 0 ? "due today" : `${n} day${n===1?"":"s"} left`; };
+  return `<div class="panel" id="sylCard" style="margin-bottom:14px;border:2px solid ${late ? "var(--danger)" : "#E0A526"};background:${late ? "#FDECEA" : "#FFF6E0"}">
+    <h3 style="margin:0 0 4px">📚 ${late ? "Exam syllabus overdue" : "Enter your exam syllabus"}</h3>
+    <p class="sub" style="margin:0 0 8px">Parents see the syllabus in their app. It counts in your KPI (<b>📚 Exam syllabus on time</b>) — entered after the deadline counts half.</p>
+    ${E.map(x=>`<div style="margin:8px 0;padding:8px 10px;background:#fff;border-radius:10px">
+      <b>${esc(x.name)}</b> — <b>${x.miss.length}</b> / ${x.n} paper${x.n>1?"s":""} without syllabus${x.due ? ` · deadline <b style="${x.due < t0 ? "color:var(--danger)" : ""}">${fmtD(x.due)}</b> (${left(x.due)})` : ""}
+      <div class="sub" style="margin:4px 0 6px">${x.miss.slice(0,8).map(t=>`${esc(t.course)} ${esc(t.subject||t.name)} <span style="opacity:.7">(${fmtD(t.date)})</span>`).join(" · ")}${x.miss.length > 8 ? ` +${x.miss.length - 8} more` : ""}</div>
+      <button class="btn-red btn-sm" onclick="openExamSyllabus('${x.id}')">📚 Enter syllabus</button></div>`).join("")}</div>`;
+}
+/* v201: KPI — Morning exams (Pre Mocks / 2nd Term …) ka syllabus deadline tak: waqt par = 100, der se = 50, deadline guzri aur khaali = 0;
+   deadline abhi baqi aur khaali = gina nahi jata. Mahina = deadline ka mahina (deadline na ho to exam ka pehla paper). */
+function exSylKpiRow(tid, m){
+  const t0 = todayStr(), mine = t => t.shift === "Morning" && t.examId && (IS_TEACHER ? exPaperMine(t) : t.teacherId === tid);
+  const start = {}; DB.tests.filter(t=>t.examId).forEach(t=>{ if(!start[t.examId] || String(t.date) < start[t.examId]) start[t.examId] = String(t.date); });
+  const L = DB.tests.filter(t=>mine(t) && String(t.sylDue || start[t.examId] || "").startsWith(m));
+  const sc = L.map(t=>{ const due = t.sylDue || start[t.examId], has = String(t.syllabus||"").trim();
+    if(has) return {t, s: !t.sylAt || String(t.sylAt).slice(0,10) <= due ? 100 : 50};
+    return {t, s: due < t0 ? 0 : null}; });
+  const C = sc.filter(x=>x.s !== null), late = sc.filter(x=>x.s === 50), miss = sc.filter(x=>x.s === 0), pend = sc.filter(x=>x.s === null);
+  const nm = x => `${x.t.course} ${x.t.subject||x.t.name}`;
+  return ["📚 Exam syllabus on time", C.length ? Math.round(avgOf(C.map(x=>x.s))) : null,
+    L.length ? `${C.filter(x=>x.s === 100).length} / ${L.length} Morning exam papers on time${late.length ? ` · late: ${late.slice(0,4).map(nm).join(", ")}` : ""}${miss.length ? ` · missing: ${miss.slice(0,4).map(nm).join(", ")}${miss.length > 4 ? ` +${miss.length - 4}` : ""}` : ""}${pend.length ? ` · ${pend.length} still to enter before the deadline` : ""}` : "No Morning exam syllabus due this month"];
 }
 /* exam ke baad: is exam ki classes ke report cards — saal shuru se exam ke mahine tak (mid-term + saal + skill development) */
 function examReportCards(examId){
@@ -9380,6 +9402,7 @@ function myLiveKpi(m){
       const sc = on ? Math.max(0, Math.round((on - lt.n)*100/on) - Math.min(50, lt.over)) : null;
       return ["⏰ Punctuality", sc, on ? `${lt.n} late arrival${lt.n===1?"":"s"} · ${lt.tot} late min (${lt.allow} allowed)${lt.ded ? ` · ${lt.over} min over → Rs ${lt.ded.toLocaleString("en-US")} salary deduction` : ""}` : "Not marked yet"]; })(),
     ...syKpiRows(MY_TID, m),
+    exSylKpiRow(MY_TID, m),
     caKpiRow(MY_TID, m),
     ["🔍 Class audit", aud.length ? Math.round(avgOf(aud)) : null, aud.length ? `Average of ${aud.length} audits` : "No audit this month"],
     ["📋 Monthly checklist", ckc ? Math.round(ckc.pct) : null, ck ? `${fmtM(ck.month)} · ${ckc.got}/${ckc.max} · ${kpiRating(ckc.pct)}` : "Not filled by the coordinator yet"]
