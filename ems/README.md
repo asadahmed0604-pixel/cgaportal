@@ -1367,3 +1367,7 @@ Share → "Add to Home Screen" · Computer Chrome/Edge: the install icon in the 
 - Parents app: each published exam also appears in **📢 Notices** (dates + syllabus, "new" until opened; seen state in `DATA_DIR/parent-notice-seen.json`, not in the DB).
 - Typing "datesheet", "syllabus", "mocks" or "exam date" in the chat opens the datesheet.
 - **My Report** (parents and students) shows a "📅 <exam> — datesheet & syllabus" card; papers without syllabus show "Will be shared soon".
+
+## v201 — Exam syllabus in teacher KPI + login reminder card
+- Teacher **My Dashboard** opens with a "📚 Enter your exam syllabus" card (red once the deadline has passed) for every upcoming exam with papers of theirs still without a syllabus — papers, deadline, days left and an "Enter syllabus" button.
+- New live KPI row **📚 Exam syllabus on time** (Morning exams such as Pre Mocks / 2nd Term): entered by the deadline = 100, entered late = 50, deadline passed and still empty = 0; papers whose deadline has not come yet are not counted. Month = deadline month (or the exam's first paper date if no deadline).
